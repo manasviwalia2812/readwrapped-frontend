@@ -1,16 +1,13 @@
 /**
- * Crisp SVG 8-axis Radar Chart for ReadWrapped.
- * Uses generous internal horizontal padding when labels are shown so text never
- * clips inside overflow-hidden cards or narrow mobile viewports.
- * Axes with null values render as hollow dashed markers rather than misleading zeros.
+ * Light sticker-style 8-axis Radar Chart matching reference slide 4 (Fingerprint).
  */
-export function RadarChart({ scoreMeta, accent = '#f5b856', size = 340, showLabels = true }) {
+export function RadarChart({ scoreMeta, size = 340, showLabels = true }) {
   const width = showLabels ? 420 : size
   const height = showLabels ? 330 : size
   const cx = width / 2
   const cy = height / 2
-  const radius = showLabels ? 96 : size * 0.42
-  const rings = [25, 50, 75, 100]
+  const radius = showLabels ? 98 : size * 0.42
+  const rings = [20, 40, 60, 80, 100]
   const n = scoreMeta.length
 
   const angleFor = (index) => (Math.PI * 2 * index) / n - Math.PI / 2
@@ -18,10 +15,7 @@ export function RadarChart({ scoreMeta, accent = '#f5b856', size = 340, showLabe
   const pointAt = (index, value, customRadius = radius) => {
     const angle = angleFor(index)
     const r = (value / 100) * customRadius
-    return {
-      x: cx + r * Math.cos(angle),
-      y: cy + r * Math.sin(angle),
-    }
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) }
   }
 
   const ringPath = (level) =>
@@ -36,15 +30,12 @@ export function RadarChart({ scoreMeta, accent = '#f5b856', size = 340, showLabe
     const angle = angleFor(i)
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
-    const labelOffset = radius + (Math.abs(sin) > 0.8 ? 26 : 24)
+    const labelOffset = radius + (Math.abs(sin) > 0.8 ? 24 : 20)
     return {
       ...axis,
       pt: pointAt(i, axis.available ? axis.value : 0),
       outer: pointAt(i, 100),
-      labelPt: {
-        x: cx + labelOffset * cos,
-        y: cy + labelOffset * sin,
-      },
+      labelPt: { x: cx + labelOffset * cos, y: cy + labelOffset * sin },
       cos,
       sin,
     }
@@ -65,19 +56,17 @@ export function RadarChart({ scoreMeta, accent = '#f5b856', size = 340, showLabe
       role="img"
       aria-label="8-axis reading personality radar chart"
     >
-      {/* Concentric web rings */}
       {rings.map((level) => (
         <path
           key={level}
           d={ringPath(level)}
           fill="none"
-          stroke={level === 100 ? 'rgba(246, 241, 231, 0.22)' : 'rgba(246, 241, 231, 0.09)'}
-          strokeWidth={level === 50 ? 1 : 0.8}
-          strokeDasharray={level === 50 ? '3 3' : undefined}
+          stroke="rgba(26, 17, 48, 0.16)"
+          strokeWidth={1}
+          strokeDasharray={level < 100 ? '4 4' : undefined}
         />
       ))}
 
-      {/* Spokes */}
       {dataPoints.map((d) => (
         <line
           key={d.key}
@@ -85,80 +74,69 @@ export function RadarChart({ scoreMeta, accent = '#f5b856', size = 340, showLabe
           y1={cy}
           x2={d.outer.x}
           y2={d.outer.y}
-          stroke={d.available ? 'rgba(246, 241, 231, 0.14)' : 'rgba(246, 241, 231, 0.07)'}
-          strokeDasharray={d.available ? undefined : '2 4'}
+          stroke="rgba(26, 17, 48, 0.16)"
           strokeWidth={1}
         />
       ))}
 
-      {/* Filled data polygon */}
       {availableCount >= 3 && (
         <polygon
           points={polygonPoints}
-          fill={accent}
-          fillOpacity={0.24}
-          stroke={accent}
-          strokeWidth={2.2}
+          fill="var(--rw-radar-fill)"
+          stroke="var(--rw-radar-stroke)"
+          strokeWidth={2.5}
           strokeLinejoin="round"
         />
       )}
 
-      {/* Axis nodes */}
       {dataPoints.map((d) =>
         d.available ? (
           <circle
             key={d.key}
             cx={d.pt.x}
             cy={d.pt.y}
-            r={showLabels ? 4 : 3.2}
-            fill={accent}
-            stroke="#0e0d0b"
+            r={showLabels ? 4 : 3}
+            fill="var(--rw-radar-stroke)"
+            stroke="#fff"
             strokeWidth={1.6}
           />
-        ) : (
-          <circle
-            key={d.key}
-            cx={d.outer.x * 0.5 + cx * 0.5}
-            cy={d.outer.y * 0.5 + cy * 0.5}
-            r={2.5}
-            fill="#0e0d0b"
-            stroke="rgba(183, 174, 160, 0.45)"
-            strokeWidth={1.2}
-          />
-        ),
+        ) : null,
       )}
 
-      {/* Labels — safely padded inside the SVG viewBox */}
+      {showLabels &&
+        [20, 40, 60, 80].map((level) => (
+          <text
+            key={`tick-${level}`}
+            x={cx}
+            y={cy - (level / 100) * radius + 4}
+            textAnchor="middle"
+            fill="var(--rw-ink)"
+            fontSize="10"
+            fontWeight="700"
+            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+          >
+            {level}
+          </text>
+        ))}
+
       {showLabels &&
         dataPoints.map((d) => {
           const anchor =
             Math.abs(d.cos) < 0.2 ? 'middle' : d.cos > 0 ? 'start' : 'end'
-          const yShift = d.sin < -0.7 ? -6 : d.sin > 0.7 ? 2 : -3
+          const yShift = d.sin < -0.7 ? -6 : d.sin > 0.7 ? 10 : 4
           return (
-            <g key={`label-${d.key}`}>
-              <text
-                x={d.labelPt.x}
-                y={d.labelPt.y + yShift}
-                textAnchor={anchor}
-                fill={d.available ? '#f6f1e7' : '#847b6e'}
-                fontSize="11.5"
-                fontWeight="600"
-                fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-              >
-                {d.shortLabel}
-              </text>
-              <text
-                x={d.labelPt.x}
-                y={d.labelPt.y + yShift + 13}
-                textAnchor={anchor}
-                fill={d.available ? accent : '#6e6559'}
-                fontSize="10.5"
-                fontWeight="500"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                {d.available ? Math.round(d.value) : '—'}
-              </text>
-            </g>
+            <text
+              key={`label-${d.key}`}
+              x={d.labelPt.x}
+              y={d.labelPt.y + yShift}
+              textAnchor={anchor}
+              fill={d.available ? 'var(--rw-ink)' : 'var(--rw-ink-muted)'}
+              fontSize="12"
+              fontWeight="700"
+              fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            >
+              {d.shortLabel}
+            </text>
           )
         })}
     </svg>

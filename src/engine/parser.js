@@ -7,7 +7,8 @@
 import Papa from 'papaparse'
 import { REQUIRED_COLUMNS } from './referenceData.js'
 
-const SERIES_RE = /#\s*(\d+(?:\.\d+)?)/
+const SERIES_RE = /\(([^()]+?),\s*#\s*(\d+(?:\.\d+)?)\s*\)/
+const SERIES_FALLBACK_RE = /#\s*(\d+(?:\.\d+)?)/
 
 export class CsvParseError extends Error {
   constructor(message, code = 'INVALID_CSV', details = null) {
@@ -73,9 +74,22 @@ export function parseDateSafe(raw) {
 }
 
 export function parseSeries(title) {
-  const match = String(title ?? '').match(SERIES_RE)
-  if (!match) return { isSeries: false, seriesIndex: null }
-  return { isSeries: true, seriesIndex: Number.parseFloat(match[1]) }
+  const text = String(title ?? '')
+  const fullMatch = text.match(SERIES_RE)
+  if (fullMatch) {
+    return {
+      isSeries: true,
+      seriesName: fullMatch[1].trim(),
+      seriesIndex: Number.parseFloat(fullMatch[2]),
+    }
+  }
+  const fallback = text.match(SERIES_FALLBACK_RE)
+  if (!fallback) return { isSeries: false, seriesName: null, seriesIndex: null }
+  return {
+    isSeries: true,
+    seriesName: null,
+    seriesIndex: Number.parseFloat(fallback[1]),
+  }
 }
 
 function getColumnValue(row, normalizedMap, target) {
@@ -133,7 +147,7 @@ export function parseBooksFromCsv(csvText) {
       continue
     }
 
-    const { isSeries, seriesIndex } = parseSeries(title)
+    const { isSeries, seriesName, seriesIndex } = parseSeries(title)
 
     const shelvesRaw = String(
       getColumnValue(row, normalizedMap, 'Bookshelves'),
@@ -149,6 +163,12 @@ export function parseBooksFromCsv(csvText) {
       String(getColumnValue(row, normalizedMap, 'My Rating') || '0').trim(),
     )
     const myRating = Number.isFinite(ratingRaw) ? ratingRaw : 0
+
+    const avgRatingRaw = Number.parseFloat(
+      String(getColumnValue(row, normalizedMap, 'Average Rating') || '').trim(),
+    )
+    const avgRating =
+      Number.isFinite(avgRatingRaw) && avgRatingRaw > 0 ? avgRatingRaw : null
 
     const readCountRaw = Number.parseInt(
       String(getColumnValue(row, normalizedMap, 'Read Count') || '0').trim(),
@@ -169,6 +189,7 @@ export function parseBooksFromCsv(csvText) {
       isbn: cleanIsbn(getColumnValue(row, normalizedMap, 'ISBN')),
       isbn13: cleanIsbn(getColumnValue(row, normalizedMap, 'ISBN13')),
       myRating,
+      avgRating,
       pages: parseIntSafe(getColumnValue(row, normalizedMap, 'Number of Pages')),
       yearPublished: parseIntSafe(
         getColumnValue(row, normalizedMap, 'Year Published'),
@@ -184,6 +205,7 @@ export function parseBooksFromCsv(csvText) {
       exclusiveShelf,
       readCount,
       isSeries,
+      seriesName,
       seriesIndex,
     })
   }

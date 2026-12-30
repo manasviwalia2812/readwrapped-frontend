@@ -6,6 +6,7 @@ import { parseBooksFromCsv } from './parser.js'
 import { extractFeatures } from './features.js'
 import { computeAxisScores } from './scoring.js'
 import { ALL_PERSONAS, assignPersona, assignTopPersonas } from './personas.js'
+import { buildInsights } from './insights.js'
 
 export function buildReportFromBooks(
   books,
@@ -67,6 +68,7 @@ export function buildReportFromBooks(
     },
     scores,
     score_meta: scoreMeta,
+    insights: buildInsights(books, features),
     primary_persona: primary,
     top_personas: topPersonas,
     warnings,

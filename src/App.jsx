@@ -15,6 +15,99 @@ function readSharedReportFromHash() {
   return decodeSharePayload(encoded)
 }
 
+function probeImage(url, timeoutMs = 4000) {
+  if (!url) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const img = new Image()
+    const timer = setTimeout(() => {
+      img.src = ''
+      resolve(false)
+    }, timeoutMs)
+    img.onload = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    img.onerror = () => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    img.src = url
+  })
+}
+
+async function resolveAndPreloadCover(book, signal) {
+  if (!book || !book.title) return null
+  if (book.cover && (await probeImage(book.cover))) {
+    return book.cover
+  }
+  if (signal?.aborted) return null
+  try {
+    const params = new URLSearchParams({ title: book.title, limit: '1', fields: 'cover_i' })
+    if (book.author && book.author !== 'Unknown Author') params.set('author', book.author)
+    const res = await fetch(`https://openlibrary.org/search.json?${params.toString()}`, { signal })
+    if (!res.ok) return null
+    const data = await res.json()
+    const cid = data?.docs?.[0]?.cover_i
+    if (!cid) return null
+    const fallbackUrl = `https://covers.openlibrary.org/b/id/${cid}-M.jpg`
+    const ok = await probeImage(fallbackUrl)
+    return ok ? fallbackUrl : null
+  } catch {
+    return null
+  }
+}
+
+async function preloadInsightCovers(report, { signal, onProgress } = {}) {
+  const slots = [
+    ['hallOfFame', 'favorite'],
+    ['hallOfFame', 'mostReread'],
+    ['hallOfFame', 'longest'],
+    ['hallOfFame', 'shortest'],
+    ['hallOfFame', 'oldest'],
+    ['hallOfFame', 'newest'],
+    ['hotTakes', 'lovedMore'],
+    ['hotTakes', 'pannedCrowd'],
+  ]
+
+  const targets = []
+  const seen = new Set()
+  for (const [group, key] of slots) {
+    const book = report.insights?.[group]?.[key]
+    if (!book?.title) continue
+    const id = `${book.title}::${book.author}`
+    if (seen.has(id)) continue
+    seen.add(id)
+    targets.push(book)
+  }
+
+  if (targets.length === 0) return report
+
+  const resolvedMap = new Map()
+  let done = 0
+  onProgress?.({ phase: 'covers', done: 0, total: targets.length, matched: 0 })
+
+  await Promise.all(
+    targets.map(async (book) => {
+      const id = `${book.title}::${book.author}`
+      const url = await resolveAndPreloadCover(book, signal)
+      resolvedMap.set(id, url)
+      done += 1
+      onProgress?.({ phase: 'covers', done, total: targets.length, matched: done })
+    }),
+  )
+
+  for (const [group, key] of slots) {
+    const book = report.insights?.[group]?.[key]
+    if (!book?.title) continue
+    const id = `${book.title}::${book.author}`
+    if (resolvedMap.has(id)) {
+      book.cover = resolvedMap.get(id)
+    }
+  }
+
+  return report
+}
+
 export default function App() {
   const [initialState] = useState(() => {
     const shared = readSharedReportFromHash()
@@ -24,7 +117,7 @@ export default function App() {
   const [view, setView] = useState(initialState.view)
   const [error, setError] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
-  const [useOpenLibrary, setUseOpenLibrary] = useState(false)
+  const [useOpenLibrary, setUseOpenLibrary] = useState(true)
   const [enrichmentProgress, setEnrichmentProgress] = useState(null)
   const abortRef = useRef(null)
 
@@ -41,12 +134,22 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
-  const finishReport = (books, warnings, sourceName, enrichmentStats = null) => {
+  const finishReport = async (books, warnings, sourceName, enrichmentStats = null, controller = null) => {
     const nextReport = buildReportFromBooks(books, {
       warnings,
       sourceName,
       enrichmentStats,
     })
+
+    if (useOpenLibrary && !(controller?.signal?.aborted)) {
+      await preloadInsightCovers(nextReport, {
+        signal: controller?.signal,
+        onProgress: (p) => setEnrichmentProgress(p),
+      })
+      if (controller && abortRef.current !== controller) return
+    }
+
+    abortRef.current = null
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
@@ -67,7 +170,7 @@ export default function App() {
     }
 
     if (!useOpenLibrary) {
-      finishReport(parsed.books, parsed.warnings, sourceName)
+      await finishReport(parsed.books, parsed.warnings, sourceName)
       return
     }
 
@@ -90,7 +193,6 @@ export default function App() {
     )
 
     if (abortRef.current !== controller) return
-    abortRef.current = null
 
     const nextWarnings = [...parsed.warnings]
     if (stats.failedRequests > 0) {
@@ -104,7 +206,7 @@ export default function App() {
       )
     }
 
-    finishReport(enrichedBooks, nextWarnings, sourceName, stats)
+    await finishReport(enrichedBooks, nextWarnings, sourceName, stats, controller)
   }
 
   const cancelEnrichment = () => {
@@ -127,8 +229,10 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-svh bg-[#0e0d0b] text-[#f6f1e7]">
-      <div className="grain-overlay" aria-hidden="true" />
+    <div
+      data-persona={report?.primary_persona?.id ?? 'default'}
+      className="relative min-h-svh bg-[var(--rw-bg)] text-[var(--rw-ink)]"
+    >
 
       {view === 'upload' && (
         <UploadScreen

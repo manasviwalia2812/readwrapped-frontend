@@ -1,78 +1,155 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-display: "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-ink: #0e0d0b;
-  --color-ink-soft: #171511;
-  --color-ink-card: #1d1a15;
-  --color-cream: #f6f1e7;
-  --color-parchment: #b7aea0;
-  --color-muted: #847b6e;
+}
+
+:root {
+  --rw-bg: #fff6ea;
+  --rw-surface: #ffffff;
+  --rw-ink: #1a1130;
+  --rw-ink-muted: #5a4f70;
+  --rw-primary: #6e26ff;
+  --rw-accent: #ff3b88;
+  --rw-sun: #ffe145;
+  --rw-track: #e9e1ff;
+  --rw-tape-pink: rgba(255, 59, 136, 0.72);
+  --rw-tape-yellow: rgba(255, 225, 69, 0.78);
+  --rw-radar-fill: rgba(110, 146, 255, 0.42);
+  --rw-radar-stroke: #4b5fff;
+}
+
+/* Persona palette overrides — same layout, instant theme swap */
+[data-persona="classicist"] {
+  --rw-primary: #6b21a8;
+  --rw-accent: #d97706;
+  --rw-sun: #fde047;
+  --rw-track: #efe4ff;
+}
+[data-persona="tome-slayer"] {
+  --rw-primary: #0f766e;
+  --rw-accent: #ff3b88;
+  --rw-sun: #ffe145;
+  --rw-track: #d9f3ef;
+}
+[data-persona="genre-explorer"],
+[data-persona="genre-loyalist"] {
+  --rw-primary: #4f46e5;
+  --rw-accent: #14b8a6;
+  --rw-sun: #ffe145;
+  --rw-track: #e0e7ff;
+}
+[data-persona="harsh-critic"] {
+  --rw-primary: #334155;
+  --rw-accent: #f43f5e;
+  --rw-sun: #fde047;
+  --rw-track: #e2e8f0;
+}
+[data-persona="cheerleader"] {
+  --rw-primary: #e11d48;
+  --rw-accent: #ff8c42;
+  --rw-sun: #ffe145;
+  --rw-track: #ffe4e6;
+}
+[data-persona="comfort-rereader"] {
+  --rw-primary: #7e22ce;
+  --rw-accent: #ec4899;
+  --rw-sun: #fde047;
+  --rw-track: #f3e8ff;
+}
+[data-persona="series-binger"] {
+  --rw-primary: #6d28d9;
+  --rw-accent: #ff3b88;
+  --rw-sun: #ffe145;
+  --rw-track: #ede9fe;
+}
+[data-persona="impulse-reader"] {
+  --rw-primary: #c2410c;
+  --rw-accent: #ff3b88;
+  --rw-sun: #fde047;
+  --rw-track: #ffedd5;
+}
+[data-persona="meticulous-planner"] {
+  --rw-primary: #1d4ed8;
+  --rw-accent: #ff3b88;
+  --rw-sun: #ffe145;
+  --rw-track: #dbeafe;
+}
+[data-persona="completionist"] {
+  --rw-primary: #15803d;
+  --rw-accent: #ff3b88;
+  --rw-sun: #ffe145;
+  --rw-track: #dcfce7;
+}
+[data-persona="balanced-reader"] {
+  --rw-primary: #6e26ff;
+  --rw-accent: #10b981;
+  --rw-sun: #ffe145;
+  --rw-track: #e9e1ff;
 }
 
 @layer base {
-  html {
-    background-color: #0e0d0b;
-    color: #f6f1e7;
-    color-scheme: dark;
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
-  }
-
+  html,
   body {
     margin: 0;
     min-height: 100svh;
-    background-color: #0e0d0b;
+    background-color: var(--rw-bg);
+    color: var(--rw-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
-  }
-
-  ::selection {
-    background-color: rgba(232, 184, 109, 0.35);
-    color: #f6f1e7;
   }
 }
 
 .font-display {
-  font-family: var(--font-serif);
-  font-optical-sizing: auto;
+  font-family: var(--font-display);
 }
 
-/* Subtle paper grain overlay */
-.grain-overlay {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Signature white-bordered sticker card */
+.sticker-card {
+  border: 6px solid #ffffff;
+  border-radius: 26px;
+  box-shadow: 0 10px 28px rgba(26, 17, 48, 0.08);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-.surface-card {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 250, 240, 0.045) 0%,
-    rgba(255, 250, 240, 0.02) 100%
-  );
-  border: 1px solid rgba(246, 241, 231, 0.1);
-  backdrop-filter: blur(12px);
+.sticker-card:hover {
+  box-shadow: 0 16px 36px rgba(26, 17, 48, 0.13);
 }
 
-@keyframes fadeUp {
-  from {
+.sticker-tape-pink {
+  background: var(--rw-tape-pink);
+  transform: rotate(-8deg);
+}
+
+.sticker-tape-yellow {
+  background: var(--rw-tape-yellow);
+  transform: rotate(-6deg);
+}
+
+@keyframes popIn {
+  0% {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(18px) scale(0.96);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes barGrow {
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--float-rot, 0deg));
+  }
+  50% {
+    transform: translateY(-8px) rotate(var(--float-rot, 0deg));
+  }
+}
+
+@keyframes barSlide {
   from {
     transform: scaleX(0);
   }
@@ -81,23 +158,487 @@
   }
 }
 
-.animate-fade-up {
-  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+.animate-pop-in {
+  animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.animate-bar-grow {
+.animate-float {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+@keyframes bookDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-90vh) rotate(-8deg) scale(0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(12px) rotate(1.5deg) scale(1.02, 0.98);
+  }
+  78% {
+    transform: translateY(-6px) rotate(-0.8deg) scale(0.99, 1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes tapePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(var(--tape-rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--tape-rot, 0deg));
+  }
+}
+
+@keyframes letterIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-book-drop {
+  animation: bookDrop 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tape-pop {
+  animation: tapePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-letter-in {
+  display: inline-block;
+  animation: letterIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shelfBooksMove {
+  0% {
+    opacity: 1;
+    transform: translate(-110px, 40px) rotate(0deg) scale(1.65);
+  }
+  45% {
+    transform: translate(-45px, 12px) rotate(-45deg) scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-90deg) scale(1);
+  }
+}
+
+@keyframes cardDropLeft {
+  0% {
+    opacity: 0;
+    transform: translateY(-220px) rotate(-10deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(8px) rotate(-1deg);
+  }
+  82% {
+    transform: translateY(-3px) rotate(-3.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(-2deg);
+  }
+}
+
+@keyframes cardDropRight {
+  0% {
+    opacity: 0;
+    transform: translateY(-220px) rotate(9deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(10px) rotate(0.5deg);
+  }
+  82% {
+    transform: translateY(-3px) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(2deg);
+  }
+}
+
+@keyframes shelfTapeSnap {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(0.7) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, 2px) scale(1.04) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(-8deg);
+  }
+}
+
+.animate-shelf-books {
+  animation: shelfBooksMove 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-drop-left {
+  animation: cardDropLeft 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-drop-right {
+  animation: cardDropRight 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shelf-tape {
+  animation: shelfTapeSnap 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes booksZoomBg {
+  0% {
+    opacity: 1;
+    transform: translate(110px, -28px) rotate(-90deg) scale(0.68);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-32deg) scale(3.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-24deg) scale(4.2);
+  }
+}
+
+@keyframes rangeCardDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-160px) scale(0.96) rotate(var(--card-rot, 0deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(8px) scale(1.01) rotate(var(--card-rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--card-rot, 0deg));
+  }
+}
+
+.animate-books-zoom-bg {
+  will-change: transform, opacity;
+  animation: booksZoomBg 1.15s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.animate-range-drop {
+  animation: rangeCardDrop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes confettiFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6) rotate(var(--rot));
+  }
+}
+
+@keyframes wrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-confetti {
+  animation: confettiFly 2.2s cubic-bezier(0.14, 0.88, 0.28, 1) forwards;
+}
+
+.animate-wrong-shake {
+  animation: wrongShake 0.4s ease-in-out;
+}
+
+@keyframes starPulse {
+  0%,
+  100% {
+    transform: translateY(-50%) rotate(6deg) scale(1);
+  }
+  50% {
+    transform: translateY(-50%) rotate(10deg) scale(1.12);
+  }
+}
+
+@keyframes mascotDropSlow {
+  0% {
+    opacity: 0;
+    transform: translateY(-75vh) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(10px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-mascot-drop-slow {
+  will-change: transform, opacity;
+  animation: mascotDropSlow 1.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-star-pulse {
+  animation: starPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes vsPunch {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.2) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.84) rotate(6deg);
+  }
+  78% {
+    transform: translate(-50%, -50%) scale(1.12) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+}
+
+.animate-vs-punch {
+  will-change: transform, opacity;
+  animation: vsPunch 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-bar-slide {
   transform-origin: left center;
-  animation: barGrow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barSlide 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-
-.delay-100 { animation-delay: 80ms; }
-.delay-200 { animation-delay: 160ms; }
-.delay-300 { animation-delay: 240ms; }
-.delay-400 { animation-delay: 320ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up,
-  .animate-bar-grow {
+  .animate-pop-in,
+  .animate-float,
+  .animate-book-drop,
+  .animate-tape-pop,
+  .animate-letter-in,
+  @keyframes shelfBooksMove {
+  0% {
+    opacity: 1;
+    transform: translate(-110px, 40px) rotate(0deg) scale(1.65);
+  }
+  45% {
+    transform: translate(-45px, 12px) rotate(-45deg) scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-90deg) scale(1);
+  }
+}
+
+@keyframes cardDropLeft {
+  0% {
+    opacity: 0;
+    transform: translateY(-220px) rotate(-10deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(8px) rotate(-1deg);
+  }
+  82% {
+    transform: translateY(-3px) rotate(-3.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(-2deg);
+  }
+}
+
+@keyframes cardDropRight {
+  0% {
+    opacity: 0;
+    transform: translateY(-220px) rotate(9deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(10px) rotate(0.5deg);
+  }
+  82% {
+    transform: translateY(-3px) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(2deg);
+  }
+}
+
+@keyframes shelfTapeSnap {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(0.7) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, 2px) scale(1.04) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(-8deg);
+  }
+}
+
+.animate-shelf-books {
+  animation: shelfBooksMove 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-drop-left {
+  animation: cardDropLeft 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-drop-right {
+  animation: cardDropRight 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shelf-tape {
+  animation: shelfTapeSnap 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes booksZoomBg {
+  0% {
+    opacity: 1;
+    transform: translate(110px, -28px) rotate(-90deg) scale(0.68);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-32deg) scale(3.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-24deg) scale(4.2);
+  }
+}
+
+@keyframes rangeCardDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-160px) scale(0.96) rotate(var(--card-rot, 0deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(8px) scale(1.01) rotate(var(--card-rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--card-rot, 0deg));
+  }
+}
+
+.animate-books-zoom-bg {
+  will-change: transform, opacity;
+  animation: booksZoomBg 1.15s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.animate-range-drop {
+  animation: rangeCardDrop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes confettiFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6) rotate(var(--rot));
+  }
+}
+
+@keyframes wrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-confetti {
+  animation: confettiFly 2.2s cubic-bezier(0.14, 0.88, 0.28, 1) forwards;
+}
+
+.animate-wrong-shake {
+  animation: wrongShake 0.4s ease-in-out;
+}
+
+@keyframes starPulse {
+  0%,
+  100% {
+    transform: translateY(-50%) rotate(6deg) scale(1);
+  }
+  50% {
+    transform: translateY(-50%) rotate(10deg) scale(1.12);
+  }
+}
+
+@keyframes mascotDropSlow {
+  0% {
+    opacity: 0;
+    transform: translateY(-75vh) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(10px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-mascot-drop-slow {
+  will-change: transform, opacity;
+  animation: mascotDropSlow 1.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-star-pulse {
+  animation: starPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes vsPunch {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.2) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.84) rotate(6deg);
+  }
+  78% {
+    transform: translate(-50%, -50%) scale(1.12) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+}
+
+.animate-vs-punch {
+  will-change: transform, opacity;
+  animation: vsPunch 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-bar-slide {
     animation: none;
   }
 }
