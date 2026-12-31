@@ -1,7 +1,84 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ChevronDown, FileSpreadsheet, Lock, Upload } from 'lucide-react'
 import booksImg from '../design/assets/books.png'
+import educationSvg from '../design/assets/Education.svg'
 import { Diamond, Swoosh } from './Doodles.jsx'
+
+const LOADING_QUOTES = [
+  'Traversing words…',
+  'Untangling your TBR pile…',
+  'Dusting off the classics…',
+  'Counting late-night plot twists…',
+  'Checking your 5-star generosity…',
+  'Polishing your persona mascot…',
+]
+
+function LoadingOverlay({ progress, onCancel }) {
+  const [quoteIdx, setQuoteIdx] = useState(0)
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setQuoteIdx((i) => (i + 1) % LOADING_QUOTES.length)
+    }, 2200)
+    return () => clearInterval(id)
+  }, [])
+
+  const pct =
+    progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
+      style={{ backgroundColor: 'var(--rw-bg)' }}
+      role="status"
+      aria-live="polite"
+    >
+      <Diamond color="var(--rw-accent)" size={16} className="absolute top-12 right-10" />
+      <Diamond color="var(--rw-sun)" size={14} className="absolute bottom-16 left-10" />
+      <Swoosh color="var(--rw-primary)" className="absolute top-16 left-8 w-20 opacity-80" />
+
+      <img
+        src={educationSvg}
+        alt="Loading your reading wrapped"
+        className="w-56 sm:w-64 h-auto object-contain mb-5"
+      />
+
+      <p
+        className="font-display font-bold text-2xl sm:text-3xl animate-pop-in"
+        style={{ color: 'var(--rw-primary)' }}
+      >
+        {LOADING_QUOTES[quoteIdx]}
+      </p>
+
+      <p className="text-xs sm:text-sm font-semibold text-[var(--rw-ink-muted)] mt-2">
+        {progress.phase === 'covers'
+          ? `Loading book covers… ${progress.done}/${progress.total}`
+          : `Analyzing your shelf… ${progress.done}/${progress.total} (${progress.matched} genres matched)`}
+      </p>
+
+      <div
+        className="mt-5 w-full max-w-xs h-3.5 rounded-full overflow-hidden p-0.5 shadow-inner"
+        style={{ backgroundColor: 'var(--rw-track)' }}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-300"
+          style={{
+            width: `${Math.max(6, pct)}%`,
+            backgroundColor: 'var(--rw-accent)',
+          }}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={onCancel}
+        className="mt-6 px-5 py-2 rounded-full bg-[var(--rw-ink)] text-white text-xs font-bold cursor-pointer hover:opacity-90"
+      >
+        Cancel
+      </button>
+    </div>
+  )
+}
 
 function TypewriterLines({ lines, startDelayMs = 820, stepMs = 38 }) {
   let charIndex = 0
@@ -155,25 +232,9 @@ export function UploadScreen({
             </span>
           </label>
 
-          {/* Progress */}
+          {/* Full-screen centered loader overlay */}
           {enrichmentProgress && (
-            <div
-              className="mt-3 max-w-lg rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs font-semibold text-[var(--rw-ink)]"
-              style={{ backgroundColor: 'var(--rw-sun)' }}
-            >
-              <span>
-                {enrichmentProgress.phase === 'covers'
-                  ? `Loading book covers… ${enrichmentProgress.done}/${enrichmentProgress.total}`
-                  : `Fetching genres… ${enrichmentProgress.done}/${enrichmentProgress.total} (${enrichmentProgress.matched} matched)`}
-              </span>
-              <button
-                type="button"
-                onClick={onCancelEnrichment}
-                className="px-3 py-1 rounded-full bg-[var(--rw-ink)] text-white cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
+            <LoadingOverlay progress={enrichmentProgress} onCancel={onCancelEnrichment} />
           )}
 
           {/* Error */}

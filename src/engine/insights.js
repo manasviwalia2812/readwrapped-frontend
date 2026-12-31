@@ -158,16 +158,19 @@ function computeFunMath(read, toReadCount, totalPages) {
     publishingSpan = { min, max, spanYears: max - min }
 
     const buckets = new Map()
-    for (const y of years) {
-      const decade = Math.floor(y / 10) * 10
-      buckets.set(decade, (buckets.get(decade) ?? 0) + 1)
+    for (const b of read) {
+      if (b.originalPubYear === null) continue
+      const decade = Math.floor(b.originalPubYear / 10) * 10
+      if (!buckets.has(decade)) buckets.set(decade, [])
+      buckets.get(decade).push(shortTitle(b.title))
     }
     decadeHistogram = [...buckets.entries()]
       .sort((a, b) => a[0] - b[0])
       .slice(-10)
-      .map(([decade, count]) => ({
+      .map(([decade, titles]) => ({
         label: decade < 0 ? `${Math.abs(decade)}s BCE` : `${decade}s`,
-        count,
+        count: titles.length,
+        books: titles.slice(0, 8),
       }))
   }
 
@@ -351,8 +354,35 @@ function computeAxisReceipts(allBooks, read) {
   }
 }
 
+function computeBookLists(read) {
+  const byAuthor = {}
+  const byGenre = {}
+
+  for (const b of read) {
+    const title = shortTitle(b.title)
+    const author = b.author?.trim()
+    if (author && author !== 'Unknown Author') {
+      if (!byAuthor[author]) byAuthor[author] = []
+      if (byAuthor[author].length < 10) byAuthor[author].push(title)
+    }
+
+    const tags =
+      Array.isArray(b.canonicalGenres) && b.canonicalGenres.length > 0
+        ? b.canonicalGenres
+        : b.shelves.map((s) => s.trim().toLowerCase()).filter(Boolean)
+
+    for (const tag of new Set(tags)) {
+      if (!byGenre[tag]) byGenre[tag] = []
+      if (byGenre[tag].length < 10) byGenre[tag].push(title)
+    }
+  }
+
+  return { byAuthor, byGenre }
+}
+
 export function buildInsights(allBooks, features) {
   const read = allBooks.filter((b) => b.exclusiveShelf === 'read')
+  const { byAuthor, byGenre } = computeBookLists(read)
   return {
     hallOfFame: computeHallOfFame(read),
     authorStats: computeAuthorStats(read),
@@ -361,5 +391,7 @@ export function buildInsights(allBooks, features) {
     habits: computeHabits(allBooks, read),
     seriesStats: computeSeriesStats(read),
     axisReceipts: computeAxisReceipts(allBooks, read),
+    booksByAuthor: byAuthor,
+    booksByGenre: byGenre,
   }
 }

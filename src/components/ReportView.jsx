@@ -29,6 +29,9 @@ function computeGrade(scoreMeta) {
 
 export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
   const [expandedAxis, setExpandedAxis] = useState(null)
+  const [selectedDecade, setSelectedDecade] = useState(null)
+  const [expandedGenre, setExpandedGenre] = useState(null)
+  const [expandedAuthor, setExpandedAuthor] = useState(null)
   const { summary, score_meta, primary_persona, top_personas, warnings, insights } = report
   const mascotSrc = getPersonaMascot(primary_persona.id)
   const grade = computeGrade(score_meta)
@@ -230,7 +233,7 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
             Score report card
           </h2>
           <p className="text-sm font-semibold text-[var(--rw-ink)] mt-1 mb-7">
-            {year} reading, graded by transparent math · click any row for formula & receipts
+            {year} reading, graded by transparent math · tap any row for details
           </p>
 
           <div className="space-y-4">
@@ -279,9 +282,11 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
                   {isOpen && (
                     <div className="mt-2.5 ml-0 sm:ml-[195px] rounded-2xl bg-white border border-[var(--rw-ink)]/10 p-4 space-y-2 text-xs">
                       <p className="font-semibold text-[var(--rw-ink)]">{axis.detail}</p>
+                      {/* Formula intentionally hidden per design — uncomment to inspect math:
                       <p className="font-mono text-[11px]" style={{ color: 'var(--rw-primary)' }}>
                         {axis.formula}
                       </p>
+                      */}
                       {insights?.axisReceipts?.[axis.key]?.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-1">
                           {insights.axisReceipts[axis.key].map((item, i) => (
@@ -335,19 +340,28 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
               <div className="flex items-end justify-between gap-2 sm:gap-4 h-52 border-b-[3px] border-[var(--rw-ink)] pb-0 px-1">
                 {decades.map((d) => {
                   const isPeak = peakDecade && d.label === peakDecade.label
+                  const isSelected = selectedDecade === d.label
                   return (
-                    <div key={d.label} className="flex-1 flex flex-col items-center justify-end h-full">
+                    <button
+                      key={d.label}
+                      type="button"
+                      onClick={() => setSelectedDecade(isSelected ? null : d.label)}
+                      className="flex-1 flex flex-col items-center justify-end h-full cursor-pointer group focus:outline-none"
+                      aria-label={`Show books from ${d.label}`}
+                    >
                       <span className="font-display font-bold text-xs sm:text-sm text-[var(--rw-ink)] mb-1.5 tabular-nums">
                         {d.count}
                       </span>
                       <div
-                        className="w-full max-w-[68px] rounded-t-xl transition-all hover:opacity-90"
+                        className={`w-full max-w-[68px] rounded-t-xl transition-all ${
+                          isSelected ? 'ring-4 ring-[var(--rw-ink)]/30 scale-[1.03]' : 'group-hover:opacity-90'
+                        }`}
                         style={{
                           height: `${Math.max(10, (d.count / maxDecade) * 82)}%`,
                           backgroundColor: isPeak ? 'var(--rw-accent)' : 'var(--rw-primary)',
                         }}
                       />
-                    </div>
+                    </button>
                   )
                 })}
               </div>
@@ -361,9 +375,45 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
               </div>
             </div>
 
-            <p className="text-center text-sm sm:text-base font-semibold text-[var(--rw-ink)] mt-7">
+            {selectedDecade && (() => {
+              const entry = decades.find((d) => d.label === selectedDecade)
+              if (!entry) return null
+              return (
+                <div className="mt-5 rounded-2xl bg-white border border-[var(--rw-ink)]/10 p-4 animate-pop-in">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <p className="font-display font-bold text-sm text-[var(--rw-primary)]">
+                      Books from the {entry.label} ({entry.count})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDecade(null)}
+                      className="text-xs font-bold text-[var(--rw-ink-muted)] hover:text-[var(--rw-ink)] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(entry.books ?? []).map((title, i) => (
+                      <span
+                        key={`${entry.label}-${i}`}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--rw-bg)] text-[var(--rw-ink)]"
+                      >
+                        {title}
+                      </span>
+                    ))}
+                    {entry.count > (entry.books?.length ?? 0) && (
+                      <span className="px-2.5 py-1 rounded-full text-xs font-bold text-[var(--rw-ink-muted)]">
+                        +{entry.count - entry.books.length} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
+
+            <p className="text-center text-sm sm:text-base font-semibold text-[var(--rw-ink)] mt-6">
               {insights?.funMath?.publishingSpan
-                ? `Spanning ${insights.funMath.publishingSpan.spanYears} years of publishing (${formatYear(insights.funMath.publishingSpan.min)}–${formatYear(insights.funMath.publishingSpan.max)}).`
+                ? `Spanning ${insights.funMath.publishingSpan.spanYears} years of publishing (${formatYear(insights.funMath.publishingSpan.min)}–${formatYear(insights.funMath.publishingSpan.max)}). Tap a bar to see books.`
                 : 'Mostly modern picks — your shelf stays current.'}
             </p>
           </section>
@@ -385,42 +435,67 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
               {summary.top_genres.slice(0, 5).map(([key, count], idx) => {
                 const meta = getGenreMeta(key)
                 const isEven = idx % 2 === 1
+                const isOpen = expandedGenre === key
+                const genreBooks = insights?.booksByGenre?.[key] ?? []
                 return (
-                  <div
+                  <button
                     key={key}
-                    className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm border border-[var(--rw-ink)]/5"
+                    type="button"
+                    onClick={() => setExpandedGenre(isOpen ? null : key)}
+                    aria-expanded={isOpen}
+                    className="w-full text-left rounded-2xl bg-white px-4 py-3 shadow-sm border border-[var(--rw-ink)]/5 cursor-pointer transition-all"
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <span
-                        className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-display font-bold text-sm"
-                        style={{
-                          backgroundColor: isEven ? 'var(--rw-accent)' : 'var(--rw-primary)',
-                          color: isEven ? 'var(--rw-ink)' : '#ffffff',
-                        }}
-                      >
-                        #{idx + 1}
-                      </span>
-                      {meta.icon && (
-                        <img
-                          src={meta.icon}
-                          alt={meta.label}
-                          className="w-9 h-9 object-contain shrink-0"
-                          loading="lazy"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="font-display font-bold text-base sm:text-lg text-[var(--rw-ink)] truncate leading-tight">
-                          {meta.label}
-                        </p>
-                        <p className="text-xs font-medium text-[var(--rw-ink-muted)] truncate">
-                          {meta.description}
-                        </p>
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 flex items-center justify-center font-display font-bold text-xs sm:text-sm"
+                          style={{
+                            backgroundColor: isEven ? 'var(--rw-accent)' : 'var(--rw-primary)',
+                            color: isEven ? 'var(--rw-ink)' : '#ffffff',
+                          }}
+                        >
+                          #{idx + 1}
+                        </span>
+                        {!isOpen && meta.icon && (
+                          <img
+                            src={meta.icon}
+                            alt={meta.label}
+                            className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
+                            loading="lazy"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className={`font-display font-bold text-base sm:text-lg text-[var(--rw-ink)] leading-tight ${isOpen ? '' : 'line-clamp-1'}`}>
+                            {meta.label}
+                          </p>
+                          <p className={`text-xs font-medium text-[var(--rw-ink-muted)] mt-0.5 ${isOpen ? '' : 'hidden sm:block truncate'}`}>
+                            {meta.description}
+                          </p>
+                        </div>
                       </div>
+                      <span className="font-display font-bold text-xs sm:text-base text-[var(--rw-ink)] shrink-0 tabular-nums whitespace-nowrap">
+                        {count} {count === 1 ? 'book' : 'books'}
+                      </span>
                     </div>
-                    <span className="font-display font-bold text-sm sm:text-base text-[var(--rw-ink)] shrink-0 tabular-nums">
-                      {count} {count === 1 ? 'book' : 'books'}
-                    </span>
-                  </div>
+
+                    {isOpen && genreBooks.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-[var(--rw-ink)]/8 flex flex-wrap gap-1.5">
+                        {genreBooks.map((title, i) => (
+                          <span
+                            key={`${key}-b-${i}`}
+                            className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--rw-bg)] text-[var(--rw-ink)]"
+                          >
+                            {title}
+                          </span>
+                        ))}
+                        {count > genreBooks.length && (
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold text-[var(--rw-ink-muted)]">
+                            +{count - genreBooks.length} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
                 )
               })}
             </div>
@@ -457,27 +532,54 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
                   { bg: 'var(--rw-sun)', text: 'var(--rw-ink)' },
                 ]
                 const s = styles[idx % styles.length]
+                const isOpen = expandedAuthor === author
+                const authorBooks = insights?.booksByAuthor?.[author] ?? []
                 return (
-                  <div
+                  <button
                     key={author}
-                    className="flex items-center justify-between gap-4 rounded-2xl px-5 py-3.5 shadow-sm"
+                    type="button"
+                    onClick={() => setExpandedAuthor(isOpen ? null : author)}
+                    aria-expanded={isOpen}
+                    className="w-full text-left rounded-2xl px-5 py-3.5 shadow-sm cursor-pointer transition-all"
                     style={{ backgroundColor: s.bg, color: s.text }}
                   >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className="font-display font-bold text-2xl sm:text-3xl w-6 text-center shrink-0 tabular-nums">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-display font-bold text-base sm:text-xl truncate leading-tight">
-                          {author}
-                        </p>
-                        <p className="text-[11px] font-semibold opacity-85">Books read</p>
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <span className="font-display font-bold text-2xl sm:text-3xl w-6 text-center shrink-0 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className={`font-display font-bold text-base sm:text-xl leading-tight ${isOpen ? '' : 'truncate'}`}>
+                            {author}
+                          </p>
+                          <p className="text-[11px] font-semibold opacity-85">
+                            {isOpen ? 'Tap to close' : 'Books read · tap to view'}
+                          </p>
+                        </div>
                       </div>
+                      <span className="font-display font-bold text-2xl sm:text-3xl shrink-0 tabular-nums">
+                        {count}
+                      </span>
                     </div>
-                    <span className="font-display font-bold text-2xl sm:text-3xl shrink-0 tabular-nums">
-                      {count}
-                    </span>
-                  </div>
+
+                    {isOpen && authorBooks.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-current/20 flex flex-wrap gap-1.5">
+                        {authorBooks.map((title, i) => (
+                          <span
+                            key={`${author}-b-${i}`}
+                            className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/85 text-[var(--rw-ink)]"
+                          >
+                            {title}
+                          </span>
+                        ))}
+                        {count > authorBooks.length && (
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold opacity-85">
+                            +{count - authorBooks.length} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
                 )
               })}
             </div>
