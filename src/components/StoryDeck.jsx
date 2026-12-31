@@ -6,7 +6,7 @@ import { formatYear } from '../engine/scoring.js'
 import { ALL_PERSONAS } from '../engine/personas.js'
 import { getPersonaMascot } from '../theme/mascots.js'
 import { getGenreMeta } from '../theme/genres.js'
-import { isAudioMuted, playMusic, playSfx, setAudioMuted, stopMusic } from '../theme/sound.js'
+import { isAudioMuted, playMusic, playSfx, setAudioMuted, stopMusic, unlockAudio } from '../theme/sound.js'
 import { BrandLogo } from './BrandLogo.jsx'
 import {
   Diamond,
@@ -1453,6 +1453,7 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
   }, [step, slides.length, onExitToReport])
 
   const handleStageClick = (e) => {
+    unlockAudio()
     // Don't hijack clicks on buttons or links inside a slide
     if (e.target.closest('button, a')) return
     const midpoint = window.innerWidth / 2

@@ -1,8 +1,11 @@
 /**
- * Preloaded audio controller for Reading Wrapped background music & SFX.
- * - Preloads all 13 audio files during the loader screen so playback is instant (zero lag).
- * - Clones preloaded SFX nodes so overlapping sound effects never cut each other off.
- * - Supports browser audio unlock on first user gesture + instant mute/unmute.
+ * Mobile-reliable Web Audio API engine for Reading Wrapped music & SFX.
+ * Why Web Audio API instead of HTMLAudioElement?
+ * - Mobile Chrome & iOS Safari block `new Audio().play()` inside setTimeout().
+ * - With Web Audio API, ONE `ctx.resume()` inside the user's tap/upload gesture
+ *   unlocks ALL future music & overlapping SFX with zero lag — even on fresh
+ *   uncached mobile browsers.
+ * - Preloading fetches + decodes every MP3 straight into RAM during the loader.
  */
 import introMusic from '../design/audio/1.intro.mp3'
 import booksReadMusic from '../design/audio/2.booksread.mp3'
@@ -37,41 +40,68 @@ const SFX_CLIPS = {
   typewriter: typewriterSfx,
 }
 
-const preloadedMusic = new Map()
-const preloadedSfx = new Map()
-let currentMusic = null
+let audioCtx = null
+const buffers = new Map()
+let currentMusicSource = null
+let currentMusicGain = null
 let currentMusicKey = null
 let muted = false
-let unlocked = false
 const activeSfx = new Set()
 
-function preloadSingle(src, timeoutMs = 4500) {
-  return new Promise((resolve) => {
-    const audio = new Audio()
-    audio.preload = 'auto'
-    let settled = false
-    const done = () => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      resolve(audio)
-    }
-    const timer = setTimeout(done, timeoutMs)
-    audio.addEventListener('canplaythrough', done, { once: true })
-    audio.addEventListener('loadeddata', done, { once: true })
-    audio.addEventListener('error', done, { once: true })
-    audio.src = src
-    audio.load()
-  })
+function getAudioContext() {
+  if (typeof window === 'undefined') return null
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (!Ctx) return null
+    audioCtx = new Ctx()
+  }
+  return audioCtx
 }
 
 /**
- * Preloads all background tracks and SFX before the story starts.
+ * Call inside any user gesture (file upload, button click, screen tap).
+ * Permanently unlocks Web Audio playback on mobile Chrome & iOS Safari.
+ */
+export function unlockAudio() {
+  const ctx = getAudioContext()
+  if (!ctx) return
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {})
+  }
+  try {
+    // Silent 1-sample buffer guarantees unlock on iOS Safari
+    const silent = ctx.createBuffer(1, 1, 22050)
+    const src = ctx.createBufferSource()
+    src.buffer = silent
+    src.connect(ctx.destination)
+    src.start(0)
+  } catch {
+    // Ignore
+  }
+}
+
+async function fetchAndDecode(key, url, signal) {
+  const ctx = getAudioContext()
+  if (!ctx) return null
+  try {
+    const res = await fetch(url, { signal })
+    if (!res.ok) return null
+    const arrayBuf = await res.arrayBuffer()
+    const decoded = await ctx.decodeAudioData(arrayBuf)
+    buffers.set(key, decoded)
+    return decoded
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Downloads & decodes all 13 audio files into memory during the loader screen.
  */
 export async function preloadAllAudio({ onProgress, signal } = {}) {
   const entries = [
-    ...Object.entries(MUSIC_TRACKS).map(([k, src]) => ({ type: 'music', key: k, src })),
-    ...Object.entries(SFX_CLIPS).map(([k, src]) => ({ type: 'sfx', key: k, src })),
+    ...Object.entries(MUSIC_TRACKS).map(([k, url]) => ({ key: `music:${k}`, url })),
+    ...Object.entries(SFX_CLIPS).map(([k, url]) => ({ key: `sfx:${k}`, url })),
   ]
 
   let done = 0
@@ -80,39 +110,13 @@ export async function preloadAllAudio({ onProgress, signal } = {}) {
   await Promise.all(
     entries.map(async (item) => {
       if (signal?.aborted) return
-      const store = item.type === 'music' ? preloadedMusic : preloadedSfx
-      if (!store.has(item.key)) {
-        const audio = await preloadSingle(item.src)
-        store.set(item.key, audio)
+      if (!buffers.has(item.key)) {
+        await fetchAndDecode(item.key, item.url, signal)
       }
       done += 1
       onProgress?.({ phase: 'audio', done, total: entries.length, matched: done })
     }),
   )
-}
-
-/**
- * Unlocks audio playback on browsers that require a user gesture.
- */
-export function unlockAudio() {
-  if (unlocked) return
-  unlocked = true
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext
-    if (AudioCtx) {
-      const ctx = new AudioCtx()
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      gain.gain.value = 0
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(0)
-      osc.stop(0.01)
-    }
-  } catch {
-    // Ignore if AudioContext is unavailable
-  }
 }
 
 export function isAudioMuted() {
@@ -121,13 +125,13 @@ export function isAudioMuted() {
 
 export function setAudioMuted(nextMuted) {
   muted = Boolean(nextMuted)
-  if (currentMusic) {
-    currentMusic.muted = muted
+  if (currentMusicGain) {
+    currentMusicGain.gain.value = muted ? 0 : 0.42
   }
   if (muted) {
-    activeSfx.forEach((a) => {
+    activeSfx.forEach((src) => {
       try {
-        a.pause()
+        src.stop()
       } catch {
         // ignore
       }
@@ -137,66 +141,96 @@ export function setAudioMuted(nextMuted) {
 }
 
 export function playMusic(key, { volume = 0.42, loop = true } = {}) {
-  const src = MUSIC_TRACKS[key]
-  if (!src) return
-  if (currentMusicKey === key && currentMusic) {
-    currentMusic.muted = muted
+  const ctx = getAudioContext()
+  if (!ctx) return
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+
+  if (currentMusicKey === key && currentMusicSource) {
+    if (currentMusicGain) currentMusicGain.gain.value = muted ? 0 : volume
     return
   }
 
   stopMusic()
-  const base = preloadedMusic.get(key)
-  const audio = base ? base.cloneNode() : new Audio(src)
-  audio.loop = loop
-  audio.volume = volume
-  audio.muted = muted
-  currentMusic = audio
+  const buffer = buffers.get(`music:${key}`)
+  if (!buffer) {
+    // Fallback if a track hasn't finished decoding yet
+    const url = MUSIC_TRACKS[key]
+    if (url) {
+      fetchAndDecode(`music:${key}`, url).then((decoded) => {
+        if (decoded && currentMusicKey === null) {
+          playMusic(key, { volume, loop })
+        }
+      })
+    }
+    return
+  }
+
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.loop = loop
+
+  const gain = ctx.createGain()
+  gain.gain.value = muted ? 0 : volume
+
+  source.connect(gain)
+  gain.connect(ctx.destination)
+  source.start(0)
+
+  currentMusicSource = source
+  currentMusicGain = gain
   currentMusicKey = key
-  audio.play().catch(() => {
-    // Browser blocked autoplay before user gesture
-  })
 }
 
 export function stopMusic() {
-  if (currentMusic) {
+  if (currentMusicSource) {
     try {
-      currentMusic.pause()
-      currentMusic.currentTime = 0
+      currentMusicSource.stop()
+      currentMusicSource.disconnect()
     } catch {
       // ignore
     }
-    currentMusic = null
+    currentMusicSource = null
+    currentMusicGain = null
     currentMusicKey = null
   }
 }
 
 /**
- * Plays a preloaded one-shot sound effect instantaneously.
- * Supports optional `durationMs` to stop longer clips like counter.mp3 / typewriter.mp3.
+ * Plays a decoded SFX buffer instantaneously with zero lag.
+ * Safe inside setTimeout() and requestAnimationFrame() on mobile browsers.
  */
 export function playSfx(key, { volume = 0.72, durationMs = null } = {}) {
   if (muted) return null
-  const src = SFX_CLIPS[key]
-  if (!src) return null
+  const ctx = getAudioContext()
+  if (!ctx) return null
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
 
-  const base = preloadedSfx.get(key)
-  const audio = base ? base.cloneNode() : new Audio(src)
-  audio.volume = volume
-  activeSfx.add(audio)
+  const buffer = buffers.get(`sfx:${key}`)
+  if (!buffer) return null
+
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+
+  const gain = ctx.createGain()
+  gain.gain.value = volume
+
+  source.connect(gain)
+  gain.connect(ctx.destination)
+  activeSfx.add(source)
 
   let stopTimer = null
   const cleanup = () => {
     if (stopTimer) clearTimeout(stopTimer)
-    activeSfx.delete(audio)
+    activeSfx.delete(source)
   }
 
-  audio.addEventListener('ended', cleanup, { once: true })
-  audio.play().catch(cleanup)
+  source.onended = cleanup
+  source.start(0)
 
   if (durationMs && durationMs > 0) {
     stopTimer = setTimeout(() => {
       try {
-        audio.pause()
+        source.stop()
       } catch {
         // ignore
       }
@@ -206,7 +240,7 @@ export function playSfx(key, { volume = 0.72, durationMs = null } = {}) {
 
   return () => {
     try {
-      audio.pause()
+      source.stop()
     } catch {
       // ignore
     }
