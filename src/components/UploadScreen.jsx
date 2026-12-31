@@ -3,6 +3,7 @@ import { AlertCircle, ChevronDown, FileSpreadsheet, Lock, Upload } from 'lucide-
 import booksImg from '../design/assets/books.png'
 import educationSvg from '../design/assets/Education.svg'
 import { Diamond, Swoosh } from './Doodles.jsx'
+import { BrandLogo } from './BrandLogo.jsx'
 
 const LOADING_QUOTES = [
   'Traversing words…',
@@ -135,12 +136,15 @@ export function UploadScreen({
 
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between gap-3">
-        <span
-          className="inline-flex items-center px-4 py-1.5 rounded-full text-white font-display font-semibold text-xs tracking-wider uppercase shadow-sm"
-          style={{ backgroundColor: 'var(--rw-primary)' }}
-        >
-          READING WRAPPED {year}
-        </span>
+        <div className="flex items-center gap-3">
+          <BrandLogo horizontal compact />
+          <span
+            className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-white font-display font-semibold text-[10px] tracking-wider uppercase shadow-sm"
+            style={{ backgroundColor: 'var(--rw-primary)' }}
+          >
+            {year}
+          </span>
+        </div>
 
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--rw-ink)]/10 text-[11px] font-semibold text-[var(--rw-ink-muted)] whitespace-nowrap shadow-sm">
           <Lock className="w-3 h-3 text-emerald-600 shrink-0" />

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { toPng } from 'html-to-image'
 import {
   AlertTriangle,
-  BookOpen,
   ChevronDown,
+  Download,
   Play,
   RotateCcw,
   Share2,
@@ -11,9 +12,74 @@ import { ALL_PERSONAS } from '../engine/personas.js'
 import { getPersonaMascot } from '../theme/mascots.js'
 import { getGenreMeta } from '../theme/genres.js'
 import { formatYear } from '../engine/scoring.js'
+import { BrandLogo } from './BrandLogo.jsx'
 import { Diamond, StarburstBadge, Swoosh } from './Doodles.jsx'
 import { RadarChart } from './RadarChart.jsx'
 import { InsightsSections } from './InsightsSections.jsx'
+
+function ShareableSection({ fileName, lightLogo = false, className = '', style, children }) {
+  const ref = useRef(null)
+  const [exporting, setExporting] = useState(false)
+
+  const handleExport = async () => {
+    if (!ref.current || exporting) return
+    setExporting(true)
+    try {
+      await document.fonts?.ready
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const dataUrl = await toPng(ref.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: style?.backgroundColor || '#fffaf2',
+      })
+      if (navigator.canShare) {
+        try {
+          const blob = await (await fetch(dataUrl)).blob()
+          const file = new File([blob], fileName, { type: 'image/png' })
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: 'Reading Wrapped', files: [file] })
+            return
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return
+        }
+      }
+      const link = document.createElement('a')
+      link.download = fileName
+      link.href = dataUrl
+      link.click()
+    } catch {
+      // silent fail
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <section ref={ref} className={`relative ${className}`} style={style}>
+      {exporting ? (
+        <div className="absolute top-4 right-4 z-40">
+          <BrandLogo compact transparent light={lightLogo} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleExport}
+          aria-label="Save card as PNG"
+          title="Share / save this card as PNG"
+          className="absolute top-4 right-4 z-30 w-8 h-8 rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:scale-105 transition-transform"
+          style={{
+            backgroundColor: lightLogo ? 'rgba(255,255,255,0.2)' : 'rgba(26,17,48,0.08)',
+            color: lightLogo ? '#ffffff' : 'var(--rw-ink)',
+          }}
+        >
+          <Download className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {children}
+    </section>
+  )
+}
 
 function computeGrade(scoreMeta) {
   const vals = scoreMeta.filter((a) => a.available).map((a) => a.value)
@@ -62,10 +128,9 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
           <button
             type="button"
             onClick={onReset}
-            className="flex items-center gap-2 font-display font-bold text-lg text-[var(--rw-primary)] cursor-pointer"
+            className="flex items-center cursor-pointer"
           >
-            <BookOpen className="w-5 h-5" style={{ color: 'var(--rw-accent)' }} />
-            <span>Reading Wrapped</span>
+            <BrandLogo horizontal compact />
           </button>
 
           <div className="flex items-center gap-2">
@@ -190,7 +255,10 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
         </section>
 
         {/* CARD 10: Stats Summary (matching 10. Stats summary.png) */}
-        <section className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg">
+        <ShareableSection
+          fileName="reading-wrapped-stats-summary.png"
+          className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg"
+        >
           <Diamond color="var(--rw-accent)" size={16} className="absolute top-8 right-8" />
           <Diamond color="var(--rw-sun)" size={14} className="absolute bottom-6 left-6" />
           <Swoosh color="var(--rw-primary)" className="hidden sm:block absolute top-14 right-20 w-20 opacity-80" />
@@ -215,10 +283,13 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
               </div>
             ))}
           </div>
-        </section>
+        </ShareableSection>
 
         {/* CARD 9: Score Report Card (matching 9. Score report card.png) */}
-        <section className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg overflow-hidden">
+        <ShareableSection
+          fileName="reading-wrapped-score-report.png"
+          className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg overflow-hidden"
+        >
           <Diamond color="var(--rw-accent)" size={14} className="absolute top-32 right-12" />
           <Diamond color="var(--rw-sun)" size={14} className="absolute bottom-6 right-10" />
           <Swoosh color="var(--rw-accent)" className="absolute bottom-2 left-8 w-24 opacity-90" />
@@ -312,11 +383,14 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
           >
             Verdict: {primary_persona.name} — {primary_persona.tagline}
           </div>
-        </section>
+        </ShareableSection>
 
         {/* CARD 11: Books by decade (matching 11. Decades histogram.png) */}
         {decades.length > 0 && (
-          <section className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg">
+          <ShareableSection
+            fileName="reading-wrapped-books-by-decade.png"
+            className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg"
+          >
             <Diamond color="var(--rw-accent)" size={16} className="absolute top-12 right-12" />
 
             <h2 className="font-display font-bold text-4xl sm:text-5xl" style={{ color: 'var(--rw-primary)' }}>
@@ -416,12 +490,15 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
                 ? `Spanning ${insights.funMath.publishingSpan.spanYears} years of publishing (${formatYear(insights.funMath.publishingSpan.min)}–${formatYear(insights.funMath.publishingSpan.max)}). Tap a bar to see books.`
                 : 'Mostly modern picks — your shelf stays current.'}
             </p>
-          </section>
+          </ShareableSection>
         )}
 
         {/* Top Genres (matching Top genres list.png) */}
         {summary.top_genres?.length > 0 && (
-          <section className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg">
+          <ShareableSection
+            fileName="reading-wrapped-top-genres.png"
+            className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg"
+          >
             <Diamond color="var(--rw-sun)" size={16} className="absolute bottom-6 right-8" />
             <Swoosh color="var(--rw-accent)" className="hidden sm:block absolute top-8 right-10 w-20 opacity-85" />
             <h2 className="font-display font-bold text-4xl sm:text-5xl" style={{ color: 'var(--rw-primary)' }}>
@@ -507,12 +584,15 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
                   ? `Shelf sources: Open Library (${summary.n_openlibrary_genres}) & cleaned Goodreads shelves (${summary.n_shelf_fallback_books}).`
                   : 'Shelf source: your cleaned Goodreads custom shelves.'}
             </p>
-          </section>
+          </ShareableSection>
         )}
 
         {/* Most-Read Authors (matching Top authors.png) */}
         {summary.top_authors?.length > 0 && (
-          <section className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg">
+          <ShareableSection
+            fileName="reading-wrapped-top-authors.png"
+            className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg"
+          >
             <Diamond color="var(--rw-accent)" size={16} className="absolute bottom-8 right-10" />
             <Swoosh color="var(--rw-primary)" className="absolute bottom-6 left-8 w-24 opacity-85" />
             <h2 className="font-display font-bold text-4xl sm:text-5xl" style={{ color: 'var(--rw-primary)' }}>
@@ -583,7 +663,7 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
                 )
               })}
             </div>
-          </section>
+          </ShareableSection>
         )}
 
         {/* Extra Insights (Hall of Fame with covers, Hot Takes, Authors, Series, Fun Math, Habits) */}

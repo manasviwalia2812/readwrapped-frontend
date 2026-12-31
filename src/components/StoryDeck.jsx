@@ -1556,7 +1556,7 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
       >
         {exporting && (
           <div className="absolute top-3 right-3 z-50">
-            <BrandLogo compact />
+            <BrandLogo compact transparent light={current.dark} />
           </div>
         )}
         {current.render()}
