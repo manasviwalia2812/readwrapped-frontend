@@ -96,6 +96,7 @@ function computeGrade(scoreMeta) {
 export function ReportView({
   report,
   selectedYear = 'all',
+  onSwitchYear,
   libraryBooks = [],
   addedYearBooks = [],
   onAddMissingBook,
@@ -146,6 +147,21 @@ export function ReportView({
           </button>
 
           <div className="flex items-center gap-2">
+            {!report.shared_view && libraryBooks.length > 0 && onSwitchYear && (
+              <select
+                aria-label="Switch timeframe"
+                value={selectedYear}
+                onChange={(e) => onSwitchYear(e.target.value)}
+                className="px-2.5 py-1.5 rounded-full bg-white border border-[var(--rw-ink)]/12 text-xs font-display font-bold text-[var(--rw-primary)] shadow-sm cursor-pointer"
+              >
+                <option value="all">All time</option>
+                {Array.from({ length: 17 }, (_, i) => String(2026 - i)).map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={onReplayStory}
@@ -165,9 +181,10 @@ export function ReportView({
             </button>
             <button
               type="button"
-              onClick={onReset}
-              aria-label="Upload another CSV"
-              className="w-8 h-8 rounded-full bg-white border border-[var(--rw-ink)]/10 flex items-center justify-center text-[var(--rw-ink)] shadow-sm cursor-pointer"
+              onClick={() => (libraryBooks.length > 0 && onSwitchYear ? onSwitchYear(selectedYear) : onReset())}
+              aria-label={libraryBooks.length > 0 ? 'Refresh report for selected year' : 'Upload another CSV'}
+              title={libraryBooks.length > 0 ? 'Refresh report for selected year' : 'Upload another CSV'}
+              className="w-8 h-8 rounded-full bg-white border border-[var(--rw-ink)]/10 flex items-center justify-center text-[var(--rw-ink)] shadow-sm cursor-pointer hover:border-[var(--rw-primary)]/40 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>

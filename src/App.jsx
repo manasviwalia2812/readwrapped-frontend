@@ -306,6 +306,44 @@ export default function App() {
     recomputeYearReport(nextAdded)
   }
 
+  const handleSwitchYear = (nextYear) => {
+    if (libraryBooks.length === 0) return
+    setSelectedYear(nextYear)
+    setAddedYearBooks([])
+
+    if (nextYear === 'all') {
+      const nextReport = buildReportFromBooks(libraryBooks, {
+        warnings: [],
+        sourceName: report?.source_name?.replace(/^\d{4} Wrapped · /, '') || 'Goodreads Export',
+        enrichmentStats: report?.enrichment_stats ?? null,
+      })
+      setReport(nextReport)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
+    const targetYear = Number(nextYear)
+    const filteredRead = libraryBooks.filter(
+      (b) => b.exclusiveShelf === 'read' && b.dateRead && b.dateRead.getUTCFullYear() === targetYear,
+    )
+    const nonRead = libraryBooks.filter((b) => b.exclusiveShelf !== 'read')
+    const baseName = report?.source_name?.replace(/^\d{4} Wrapped · /, '') || 'Goodreads Export'
+    const nextReport = buildReportFromBooks([...filteredRead, ...nonRead], {
+      warnings:
+        filteredRead.length > 0
+          ? [
+              `Showing ${filteredRead.length} new ${filteredRead.length === 1 ? 'book' : 'books'} read in ${targetYear} (Goodreads exports only one Date Read per book, so rereads may not appear).`,
+            ]
+          : [
+              `No finished books with a ${targetYear} read date were found in your CSV. Pick another year or "All time" above.`,
+            ],
+      sourceName: `${targetYear} Wrapped · ${baseName}`,
+      enrichmentStats: report?.enrichment_stats ?? null,
+    })
+    setReport(nextReport)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const handleReset = () => {
     abortRef.current?.abort()
     abortRef.current = null
@@ -353,6 +391,7 @@ export default function App() {
         <ReportView
           report={report}
           selectedYear={selectedYear}
+          onSwitchYear={handleSwitchYear}
           libraryBooks={libraryBooks}
           addedYearBooks={addedYearBooks}
           onAddMissingBook={handleAddMissingBook}
