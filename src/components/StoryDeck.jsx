@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Share2, X } from 'lucide-react'
+import { FileText, Share2, Volume2, VolumeX, X } from 'lucide-react'
 import booksImg from '../design/assets/books.png'
 import { formatYear } from '../engine/scoring.js'
 import { ALL_PERSONAS } from '../engine/personas.js'
 import { getPersonaMascot } from '../theme/mascots.js'
 import { getGenreMeta } from '../theme/genres.js'
+import { isAudioMuted, playMusic, playSfx, setAudioMuted, stopMusic } from '../theme/sound.js'
 import {
   Diamond,
   StackedBooksIllustration,
@@ -74,6 +75,10 @@ function ConfettiShape({ shape, color, size }) {
 }
 
 function ConfettiBurst() {
+  useEffect(() => {
+    playSfx('confetti', { volume: 0.78 })
+  }, [])
+
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden z-50" aria-hidden="true">
       {CONFETTI_PIECES.map((p) => (
@@ -114,10 +119,12 @@ function GuessGenreSlide({ topGenres, onCorrect }) {
   const handlePick = (key) => {
     if (won || wrongKeys.includes(key)) return
     if (key === winnerKey) {
+      playSfx('correct', { volume: 0.8 })
       setWon(true)
       setHint('Nailed it! 🎉')
       setTimeout(() => onCorrect(), 850)
     } else {
+      playSfx('wrong', { volume: 0.8 })
       setWrongKeys((prev) => [...prev, key])
       setHint("That's not correct — pick another!")
     }
@@ -251,23 +258,29 @@ function PersonaRevealSlide({ persona, mascotSrc, matchPct, booksRead }) {
     }
   }, [persona.name])
 
-  // Slow, deliberate 1, 2, 3... counter after mascot & tagline settle
+  // Smooth, deliberate 0 -> matchPct counter after mascot & tagline settle
   useEffect(() => {
     if (phase !== 'revealed') return
-    let intervalId = null
+    let rafId = null
     const startDelay = setTimeout(() => {
-      let current = 0
-      intervalId = setInterval(() => {
-        current += 1
-        setDisplayPct(current)
-        if (current >= matchPct) {
-          clearInterval(intervalId)
+      playSfx('counter', { volume: 0.55, durationMs: 1800 })
+      const startTime = performance.now()
+      const durationMs = 1800
+      const tick = (now) => {
+        const progress = Math.min(1, (now - startTime) / durationMs)
+        const eased = 1 - Math.pow(1 - progress, 3)
+        setDisplayPct(Math.round(matchPct * eased))
+        if (progress < 1) {
+          rafId = requestAnimationFrame(tick)
+        } else {
+          setDisplayPct(matchPct)
         }
-      }, 28)
-    }, 2400)
+      }
+      rafId = requestAnimationFrame(tick)
+    }, 2200)
     return () => {
       clearTimeout(startDelay)
-      if (intervalId) clearInterval(intervalId)
+      if (rafId) cancelAnimationFrame(rafId)
     }
   }, [phase, matchPct])
 
@@ -398,6 +411,128 @@ function useCountUp(target, startDelayMs, durationMs = 1600) {
   }, [target, startDelayMs, durationMs])
 
   return value
+}
+
+function LiteraryRangeSlide({ highlights, summary }) {
+  const [ratingVal, setRatingVal] = useState(0)
+  const targetRating = summary.avg_rating_given || 0
+
+  useEffect(() => {
+    if (targetRating <= 0) return undefined
+    let rafId = null
+    const timer = setTimeout(() => {
+      const startTime = performance.now()
+      const durationMs = 1500
+      const tick = (now) => {
+        const progress = Math.min(1, (now - startTime) / durationMs)
+        const eased = 1 - Math.pow(1 - progress, 3)
+        setRatingVal(targetRating * eased)
+        if (progress < 1) rafId = requestAnimationFrame(tick)
+        else setRatingVal(targetRating)
+      }
+      rafId = requestAnimationFrame(tick)
+    }, 6100)
+    return () => {
+      clearTimeout(timer)
+      if (rafId) cancelAnimationFrame(rafId)
+    }
+  }, [targetRating])
+
+  return (
+    <div className="relative flex flex-col justify-center h-full w-full space-y-4">
+      <img
+        src={booksImg}
+        alt=""
+        aria-hidden="true"
+        className="animate-books-zoom-bg pointer-events-none absolute top-1/2 left-1/2 w-64 h-auto object-contain z-0 select-none"
+      />
+
+      <Diamond color="var(--rw-sun)" size={16} className="absolute top-2 right-2 z-10" />
+      <Swoosh color="var(--rw-primary)" className="absolute bottom-2 left-2 w-20 z-10 opacity-80" />
+
+      <h2
+        className="relative z-10 font-display font-bold text-4xl sm:text-5xl leading-[1.02] mb-1"
+        style={{ color: 'var(--rw-primary)' }}
+      >
+        <IntroTitleLines lines={['Your literary', 'range']} startDelayMs={1650} stepMs={32} />
+        <svg viewBox="0 0 130 16" className="w-28 h-3 mt-1 animate-pop-in" style={{ animationDelay: '2350ms' }} fill="none">
+          <path d="M2 12 Q65 1 128 8" stroke="var(--rw-accent)" strokeWidth="4" strokeLinecap="round" />
+        </svg>
+      </h2>
+
+      {highlights.oldest_book && (
+        <div
+          className="relative z-10 sticker-card animate-range-drop p-5 text-white"
+          style={{
+            backgroundColor: 'var(--rw-primary)',
+            '--card-rot': '-1deg',
+            animationDelay: '1220ms',
+          }}
+        >
+          <span
+            className="inline-flex px-3 py-0.5 rounded-full text-[11px] font-bold text-[var(--rw-ink)] animate-pop-in"
+            style={{ backgroundColor: 'var(--rw-sun)', animationDelay: '2450ms' }}
+          >
+            Oldest original read · {formatYear(highlights.oldest_book.year)}
+          </span>
+          <p className="font-display font-bold text-2xl sm:text-3xl mt-2.5 leading-tight">
+            <IntroTitleLines lines={[highlights.oldest_book.title]} startDelayMs={2550} stepMs={30} />
+          </p>
+          <p className="text-xs font-semibold opacity-90 mt-1 animate-pop-in" style={{ animationDelay: '3300ms' }}>
+            {highlights.oldest_book.author}
+          </p>
+        </div>
+      )}
+
+      {highlights.longest_book && (
+        <div
+          className="relative z-10 sticker-card animate-range-drop p-5 text-[var(--rw-ink)]"
+          style={{
+            backgroundColor: 'var(--rw-accent)',
+            '--card-rot': '1deg',
+            animationDelay: '880ms',
+          }}
+        >
+          <span
+            className="inline-flex px-3 py-0.5 rounded-full text-[11px] font-bold text-[var(--rw-ink)] animate-pop-in"
+            style={{ backgroundColor: 'var(--rw-sun)', animationDelay: '4200ms' }}
+          >
+            Biggest doorstopper · {highlights.longest_book.pages.toLocaleString()} pp
+          </span>
+          <p className="font-display font-bold text-2xl sm:text-3xl mt-2.5 leading-tight">
+            <IntroTitleLines lines={[highlights.longest_book.title]} startDelayMs={4300} stepMs={30} />
+          </p>
+          <p className="text-xs font-semibold opacity-85 mt-1 animate-pop-in" style={{ animationDelay: '5100ms' }}>
+            {highlights.longest_book.author}
+          </p>
+        </div>
+      )}
+
+      {summary.avg_rating_given > 0 && (
+        <div
+          className="relative z-10 sticker-card animate-range-drop p-5 text-[var(--rw-ink)]"
+          style={{
+            backgroundColor: 'var(--rw-sun)',
+            '--card-rot': '-1deg',
+            animationDelay: '520ms',
+          }}
+        >
+          <p className="text-xs font-bold animate-pop-in" style={{ animationDelay: '6000ms' }}>
+            Rating generosity
+          </p>
+          <p
+            className="font-display font-bold text-5xl sm:text-6xl leading-none mt-1 tabular-nums animate-pop-in"
+            style={{ color: 'var(--rw-primary)', animationDelay: '6100ms' }}
+          >
+            {ratingVal.toFixed(1)}★
+          </p>
+          <p className="text-xs font-bold mt-1.5 animate-pop-in" style={{ animationDelay: '7500ms' }}>
+            {Math.round(summary.pct_five_star)}% of your ratings are 5 stars
+          </p>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function ShelfSlide({ summary }) {
@@ -791,6 +926,7 @@ function StickerCover({ book, bg = 'var(--rw-accent)', className = '', children 
 
 export function StoryDeck({ report, onExitToReport, onOpenShare }) {
   const [step, setStep] = useState(0)
+  const [muted, setMuted] = useState(() => isAudioMuted())
   const touchStartXRef = useRef(null)
   const { summary, highlights, score_meta, primary_persona, insights } = report
   const mascotSrc = getPersonaMascot(primary_persona.id)
@@ -984,96 +1120,7 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
       id: 'range',
       bg: 'var(--rw-bg)',
       dark: false,
-      render: () => (
-        <div className="relative flex flex-col justify-center h-full w-full space-y-4">
-          {/* Zoomed-in books transition backdrop */}
-          <img
-            src={booksImg}
-            alt=""
-            aria-hidden="true"
-            className="animate-books-zoom-bg pointer-events-none absolute top-1/2 left-1/2 w-64 h-auto object-contain z-0 select-none"
-          />
-
-          <Diamond color="var(--rw-sun)" size={16} className="absolute top-2 right-2 z-10" />
-          <Swoosh color="var(--rw-primary)" className="absolute bottom-2 left-2 w-20 z-10 opacity-80" />
-
-          <h2
-            className="relative z-10 font-display font-bold text-4xl sm:text-5xl leading-[1.02] mb-1"
-            style={{ color: 'var(--rw-primary)' }}
-          >
-            <IntroTitleLines lines={['Your literary', 'range']} startDelayMs={1600} stepMs={32} />
-            <svg viewBox="0 0 130 16" className="w-28 h-3 mt-1 animate-pop-in" style={{ animationDelay: '2200ms' }} fill="none">
-              <path d="M2 12 Q65 1 128 8" stroke="var(--rw-accent)" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-          </h2>
-
-          {highlights.oldest_book && (
-            <div
-              className="relative z-10 sticker-card animate-range-drop p-5 text-white"
-              style={{
-                backgroundColor: 'var(--rw-primary)',
-                '--card-rot': '-1deg',
-                animationDelay: '1220ms',
-              }}
-            >
-              <span
-                className="inline-flex px-3 py-0.5 rounded-full text-[11px] font-bold text-[var(--rw-ink)]"
-                style={{ backgroundColor: 'var(--rw-sun)' }}
-              >
-                Oldest original read · {formatYear(highlights.oldest_book.year)}
-              </span>
-              <p className="font-display font-bold text-2xl sm:text-3xl mt-2.5 leading-tight">
-                {highlights.oldest_book.title}
-              </p>
-              <p className="text-xs font-semibold opacity-90 mt-1">{highlights.oldest_book.author}</p>
-            </div>
-          )}
-
-          {highlights.longest_book && (
-            <div
-              className="relative z-10 sticker-card animate-range-drop p-5 text-[var(--rw-ink)]"
-              style={{
-                backgroundColor: 'var(--rw-accent)',
-                '--card-rot': '1deg',
-                animationDelay: '880ms',
-              }}
-            >
-              <span
-                className="inline-flex px-3 py-0.5 rounded-full text-[11px] font-bold text-[var(--rw-ink)]"
-                style={{ backgroundColor: 'var(--rw-sun)' }}
-              >
-                Biggest doorstopper · {highlights.longest_book.pages.toLocaleString()} pp
-              </span>
-              <p className="font-display font-bold text-2xl sm:text-3xl mt-2.5 leading-tight">
-                {highlights.longest_book.title}
-              </p>
-              <p className="text-xs font-semibold opacity-85 mt-1">{highlights.longest_book.author}</p>
-            </div>
-          )}
-
-          {summary.avg_rating_given > 0 && (
-            <div
-              className="relative z-10 sticker-card animate-range-drop p-5 text-[var(--rw-ink)]"
-              style={{
-                backgroundColor: 'var(--rw-sun)',
-                '--card-rot': '-1deg',
-                animationDelay: '520ms',
-              }}
-            >
-              <p className="text-xs font-bold">Rating generosity</p>
-              <p
-                className="font-display font-bold text-5xl sm:text-6xl leading-none mt-1 tabular-nums"
-                style={{ color: 'var(--rw-primary)' }}
-              >
-                {summary.avg_rating_given.toFixed(1)}★
-              </p>
-              <p className="text-xs font-bold mt-1.5">
-                {Math.round(summary.pct_five_star)}% of your ratings are 5 stars
-              </p>
-            </div>
-          )}
-        </div>
-      ),
+      render: () => <LiteraryRangeSlide highlights={highlights} summary={summary} />,
     },
     // 4. Fingerprint.png
     {
@@ -1267,6 +1314,80 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
   const current = slides[step]
   const isLast = step === slides.length - 1
 
+  const toggleMute = () => {
+    const nextMuted = !muted
+    setMuted(nextMuted)
+    setAudioMuted(nextMuted)
+  }
+
+  // Stop background music when leaving StoryDeck
+  useEffect(() => {
+    return () => stopMusic()
+  }, [])
+
+  // Background music + timed SFX per slide
+  useEffect(() => {
+    const id = current.id
+    const timers = []
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms))
+
+    if (id === 'intro') {
+      playMusic('intro', { volume: 0.42 })
+      at(120, () => playSfx('objectfall', { volume: 0.72 }))
+      at(820, () => playSfx('typewriter', { volume: 0.55, durationMs: 1100 }))
+    } else if (id === 'shelf') {
+      playMusic('intro', { volume: 0.42 })
+      at(920, () => playSfx('objectfall', { volume: 0.65 }))
+      at(1080, () => playSfx('objectfall', { volume: 0.65 }))
+      at(1950, () => playSfx('typewriter', { volume: 0.5, durationMs: 750 }))
+      at(2650, () => playSfx('counter', { volume: 0.55, durationMs: 1750 }))
+      at(5400, () => playSfx('counter', { volume: 0.55, durationMs: 1650 }))
+      at(7500, () => playSfx('counter', { volume: 0.55, durationMs: 1150 }))
+    } else if (id === 'range') {
+      playMusic('intro', { volume: 0.42 })
+      at(520, () => playSfx('objectfall', { volume: 0.68 }))
+      at(880, () => playSfx('objectfall', { volume: 0.68 }))
+      at(1220, () => playSfx('objectfall', { volume: 0.68 }))
+      at(1650, () => playSfx('typewriter', { volume: 0.5, durationMs: 750 }))
+      at(2550, () => playSfx('typewriter', { volume: 0.5, durationMs: 750 }))
+      at(4300, () => playSfx('typewriter', { volume: 0.5, durationMs: 750 }))
+      at(6100, () => playSfx('counter', { volume: 0.55, durationMs: 1450 }))
+    } else if (id === 'fingerprint') {
+      playMusic('intro', { volume: 0.42 })
+      playSfx('pageflip', { volume: 0.6 })
+    } else if (id === 'guess-genre') {
+      playMusic('guessgenre', { volume: 0.44 })
+      at(180, () => playSfx('typewriter', { volume: 0.5, durationMs: 900 }))
+      at(1180, () => playSfx('objectfall', { volume: 0.6 }))
+      at(1420, () => playSfx('objectfall', { volume: 0.6 }))
+      at(1660, () => playSfx('objectfall', { volume: 0.6 }))
+    } else if (id === 'persona') {
+      playMusic('booksread', { volume: 0.42 })
+      at(150, () => playSfx('typewriter', { volume: 0.5, durationMs: 950 }))
+      at(1500, () => playSfx('slotmachine', { volume: 0.7 }))
+      at(4600, () => playSfx('objectfall', { volume: 0.68 }))
+    } else if (id === 'hof') {
+      at(120, () => playSfx('objectfall', { volume: 0.68 }))
+      at(480, () => playSfx('objectfall', { volume: 0.68 }))
+      at(840, () => playSfx('objectfall', { volume: 0.68 }))
+      at(1520, () => playSfx('typewriter', { volume: 0.5, durationMs: 650 }))
+    } else if (id === 'hottake') {
+      playMusic('intro', { volume: 0.42 })
+      at(150, () => playSfx('typewriter', { volume: 0.5, durationMs: 1200 }))
+      at(3800, () => playSfx('objectfall', { volume: 0.72 }))
+      at(5100, () => playSfx('objectfall', { volume: 0.72 }))
+      at(6300, () => playSfx('punch', { volume: 0.85 }))
+    } else if (id === 'tbr') {
+      playMusic('intro', { volume: 0.42 })
+      at(120, () => playSfx('stackfalling', { volume: 0.78 }))
+      at(1750, () => playSfx('counter', { volume: 0.55, durationMs: 1100 }))
+    }
+
+    return () => {
+      timers.forEach(clearTimeout)
+    }
+  }, [current.id])
+
   const next = () => {
     if (isLast) onExitToReport()
     else setStep((s) => s + 1)
@@ -1345,15 +1466,29 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
           >
             {step + 1} / {slides.length}
           </span>
-          <button
-            type="button"
-            onClick={onExitToReport}
-            className="inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
-            style={{ color: current.dark ? '#fff' : 'var(--rw-ink)' }}
-          >
-            Skip to report
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+              className="inline-flex items-center justify-center w-7 h-7 rounded-full cursor-pointer"
+              style={{
+                backgroundColor: current.dark ? 'rgba(255,255,255,0.18)' : 'rgba(26,17,48,0.08)',
+                color: current.dark ? '#fff' : 'var(--rw-ink)',
+              }}
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onExitToReport}
+              className="inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+              style={{ color: current.dark ? '#fff' : 'var(--rw-ink)' }}
+            >
+              Skip to report
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
