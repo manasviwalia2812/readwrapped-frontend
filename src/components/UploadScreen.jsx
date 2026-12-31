@@ -53,7 +53,9 @@ function LoadingOverlay({ progress, onCancel }) {
       <p className="text-xs sm:text-sm font-semibold text-[var(--rw-ink-muted)] mt-2">
         {progress.phase === 'covers'
           ? `Loading book covers… ${progress.done}/${progress.total}`
-          : `Analyzing your shelf… ${progress.done}/${progress.total} (${progress.matched} genres matched)`}
+          : progress.phase === 'audio'
+            ? `Loading music & sound effects… ${progress.done}/${progress.total}`
+            : `Analyzing your shelf… ${progress.done}/${progress.total} (${progress.matched} genres matched)`}
       </p>
 
       <div

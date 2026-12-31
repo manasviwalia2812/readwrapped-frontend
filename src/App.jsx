@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { enrichBooksWithOpenLibrary } from './engine/openLibrary.js'
 import { parseBooksFromCsv } from './engine/parser.js'
 import { buildReportFromBooks, decodeSharePayload } from './engine/report.js'
+import { preloadAllAudio, unlockAudio } from './theme/sound.js'
 import { ReportView } from './components/ReportView.jsx'
 import { ShareCardModal } from './components/ShareCardModal.jsx'
 import { StoryDeck } from './components/StoryDeck.jsx'
@@ -149,6 +150,14 @@ export default function App() {
       if (controller && abortRef.current !== controller) return
     }
 
+    if (!(controller?.signal?.aborted)) {
+      await preloadAllAudio({
+        signal: controller?.signal,
+        onProgress: (p) => setEnrichmentProgress(p),
+      })
+      if (controller && abortRef.current !== controller) return
+    }
+
     abortRef.current = null
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
@@ -161,6 +170,7 @@ export default function App() {
   }
 
   const analyzeCsv = async (csvText, sourceName) => {
+    unlockAudio()
     let parsed
     try {
       parsed = parseBooksFromCsv(csvText)

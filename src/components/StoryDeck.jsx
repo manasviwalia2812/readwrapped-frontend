@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Share2, Volume2, VolumeX, X } from 'lucide-react'
+import { toPng } from 'html-to-image'
+import { Download, FileText, Share2, Volume2, VolumeX, X } from 'lucide-react'
 import booksImg from '../design/assets/books.png'
 import { formatYear } from '../engine/scoring.js'
 import { ALL_PERSONAS } from '../engine/personas.js'
 import { getPersonaMascot } from '../theme/mascots.js'
 import { getGenreMeta } from '../theme/genres.js'
 import { isAudioMuted, playMusic, playSfx, setAudioMuted, stopMusic } from '../theme/sound.js'
+import { BrandLogo } from './BrandLogo.jsx'
 import {
   Diamond,
   StackedBooksIllustration,
@@ -927,7 +929,9 @@ function StickerCover({ book, bg = 'var(--rw-accent)', className = '', children 
 export function StoryDeck({ report, onExitToReport, onOpenShare }) {
   const [step, setStep] = useState(0)
   const [muted, setMuted] = useState(() => isAudioMuted())
+  const [exporting, setExporting] = useState(false)
   const touchStartXRef = useRef(null)
+  const captureRef = useRef(null)
   const { summary, highlights, score_meta, primary_persona, insights } = report
   const mascotSrc = getPersonaMascot(primary_persona.id)
   const year = new Date().getFullYear()
@@ -1320,6 +1324,43 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
     setAudioMuted(nextMuted)
   }
 
+  const handleExportCurrentSlide = async () => {
+    if (!captureRef.current || exporting) return
+    setExporting(true)
+    try {
+      await document.fonts?.ready
+      // Wait one frame so BrandLogo renders visibly in top-right corner
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const dataUrl = await toPng(captureRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: current.bg,
+      })
+      const fileName = `reading-wrapped-${current.id}.png`
+      if (navigator.canShare) {
+        try {
+          const blob = await (await fetch(dataUrl)).blob()
+          const file = new File([blob], fileName, { type: 'image/png' })
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: 'Reading Wrapped', files: [file] })
+            return
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return
+        }
+      }
+      const link = document.createElement('a')
+      link.download = fileName
+      link.href = dataUrl
+      link.click()
+    } catch {
+      // Fallback: open share modal if direct capture fails
+      onOpenShare?.()
+    } finally {
+      setExporting(false)
+    }
+  }
+
   // Stop background music when leaving StoryDeck
   useEffect(() => {
     return () => stopMusic()
@@ -1466,7 +1507,21 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
           >
             {step + 1} / {slides.length}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCurrentSlide}
+              disabled={exporting}
+              aria-label="Save this slide as PNG"
+              title="Share / save this slide as PNG"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-full cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: current.dark ? 'rgba(255,255,255,0.18)' : 'rgba(26,17,48,0.08)',
+                color: current.dark ? '#fff' : 'var(--rw-ink)',
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
             <button
               type="button"
               onClick={toggleMute}
@@ -1492,11 +1547,18 @@ export function StoryDeck({ report, onExitToReport, onOpenShare }) {
         </div>
       </div>
 
-      {/* Center slide frame */}
+      {/* Center slide frame (also used as PNG export target with BrandLogo top-right) */}
       <div
+        ref={captureRef}
         key={current.id}
-        className="flex-1 min-h-0 flex items-center justify-center max-w-md w-full mx-auto py-4 animate-pop-in"
+        className="relative flex-1 min-h-0 flex items-center justify-center max-w-md w-full mx-auto px-3 py-4 animate-pop-in"
+        style={{ backgroundColor: current.bg }}
       >
+        {exporting && (
+          <div className="absolute top-3 right-3 z-50">
+            <BrandLogo compact />
+          </div>
+        )}
         {current.render()}
       </div>
 
