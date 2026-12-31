@@ -119,7 +119,10 @@ export default function App() {
   const [error, setError] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
   const [useOpenLibrary, setUseOpenLibrary] = useState(true)
+  const [selectedYear, setSelectedYear] = useState('all')
   const [enrichmentProgress, setEnrichmentProgress] = useState(null)
+  const [libraryBooks, setLibraryBooks] = useState([])
+  const [addedYearBooks, setAddedYearBooks] = useState([])
   const abortRef = useRef(null)
 
   useEffect(() => {
@@ -179,8 +182,34 @@ export default function App() {
       return
     }
 
+    let booksToAnalyze = parsed.books
+    let effectiveSource = sourceName
+    let effectiveWarnings = [...parsed.warnings]
+
+    if (selectedYear !== 'all') {
+      const targetYear = Number(selectedYear)
+      const filteredRead = parsed.books.filter(
+        (b) => b.exclusiveShelf === 'read' && b.dateRead && b.dateRead.getUTCFullYear() === targetYear,
+      )
+      if (filteredRead.length === 0) {
+        setError(
+          `No finished books with a ${targetYear} read date were found in your CSV. Try selecting "All time" or another year.`,
+        )
+        return
+      }
+      const nonRead = parsed.books.filter((b) => b.exclusiveShelf !== 'read')
+      booksToAnalyze = [...filteredRead, ...nonRead]
+      effectiveSource = `${targetYear} Wrapped · ${sourceName}`
+      effectiveWarnings = [
+        `Showing ${filteredRead.length} new ${filteredRead.length === 1 ? 'book' : 'books'} read in ${targetYear} (Goodreads exports only one Date Read per book, so rereads may not appear).`,
+      ]
+    }
+
+    setLibraryBooks(parsed.books)
+    setAddedYearBooks([])
+
     if (!useOpenLibrary) {
-      await finishReport(parsed.books, parsed.warnings, sourceName)
+      await finishReport(booksToAnalyze, effectiveWarnings, effectiveSource)
       return
     }
 
@@ -190,12 +219,12 @@ export default function App() {
     setEnrichmentProgress({
       phase: 'starting',
       done: 0,
-      total: parsed.books.filter((b) => b.exclusiveShelf === 'read').length,
+      total: booksToAnalyze.filter((b) => b.exclusiveShelf === 'read').length,
       matched: 0,
     })
 
     const { books: enrichedBooks, stats } = await enrichBooksWithOpenLibrary(
-      parsed.books,
+      booksToAnalyze,
       {
         signal: controller.signal,
         onProgress: (p) => setEnrichmentProgress(p),
@@ -204,7 +233,7 @@ export default function App() {
 
     if (abortRef.current !== controller) return
 
-    const nextWarnings = [...parsed.warnings]
+    const nextWarnings = [...effectiveWarnings]
     if (stats.failedRequests > 0) {
       nextWarnings.push(
         `Open Library could not be reached for some books (${stats.failedRequests} failed ${stats.failedRequests === 1 ? 'request' : 'requests'}) — fell back to your Goodreads shelves.`,
@@ -216,7 +245,7 @@ export default function App() {
       )
     }
 
-    await finishReport(enrichedBooks, nextWarnings, sourceName, stats, controller)
+    await finishReport(enrichedBooks, nextWarnings, effectiveSource, stats, controller)
   }
 
   const cancelEnrichment = () => {
@@ -225,10 +254,64 @@ export default function App() {
     setEnrichmentProgress(null)
   }
 
+  const recomputeYearReport = (nextAdded, baseReport = report) => {
+    if (!baseReport || selectedYear === 'all') return
+    const targetYear = Number(selectedYear)
+    const csvYearRead = libraryBooks.filter(
+      (b) => b.exclusiveShelf === 'read' && b.dateRead && b.dateRead.getUTCFullYear() === targetYear,
+    )
+    const nonRead = libraryBooks.filter((b) => b.exclusiveShelf !== 'read')
+    const combinedRead = [...csvYearRead, ...nextAdded]
+    const nextReport = buildReportFromBooks([...combinedRead, ...nonRead], {
+      warnings: [
+        nextAdded.length > 0
+          ? `Showing ${combinedRead.length} ${combinedRead.length === 1 ? 'book' : 'books'} in ${targetYear} (${csvYearRead.length} from CSV + ${nextAdded.length} added reread${nextAdded.length === 1 ? '' : 's'}).`
+          : `Showing ${csvYearRead.length} new ${csvYearRead.length === 1 ? 'book' : 'books'} read in ${targetYear} (Goodreads exports only one Date Read per book, so rereads may not appear).`,
+      ],
+      sourceName: baseReport.source_name,
+      enrichmentStats: baseReport.enrichment_stats,
+    })
+    setAddedYearBooks(nextAdded)
+    setReport(nextReport)
+  }
+
+  const handleAddMissingBook = (book) => {
+    if (!report || selectedYear === 'all') return
+    const targetYear = Number(selectedYear)
+    const key = book.goodreadsId || `${book.title}::${book.author}`
+    const existing = addedYearBooks.find((b) => b._key === key)
+    let nextAdded
+    if (existing) {
+      nextAdded = addedYearBooks.map((b) =>
+        b._key === key ? { ...b, readCount: b.readCount + 1 } : b,
+      )
+    } else {
+      nextAdded = [
+        ...addedYearBooks,
+        {
+          ...book,
+          _key: key,
+          exclusiveShelf: 'read',
+          dateRead: new Date(Date.UTC(targetYear, 0, 15)),
+          readCount: 1,
+        },
+      ]
+    }
+    recomputeYearReport(nextAdded)
+  }
+
+  const handleRemoveAddedBook = (key) => {
+    if (!report || selectedYear === 'all') return
+    const nextAdded = addedYearBooks.filter((b) => b._key !== key)
+    recomputeYearReport(nextAdded)
+  }
+
   const handleReset = () => {
     abortRef.current?.abort()
     abortRef.current = null
     setEnrichmentProgress(null)
+    setLibraryBooks([])
+    setAddedYearBooks([])
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
@@ -251,6 +334,8 @@ export default function App() {
           onClearError={() => setError('')}
           useOpenLibrary={useOpenLibrary}
           onToggleOpenLibrary={setUseOpenLibrary}
+          selectedYear={selectedYear}
+          onSelectYear={setSelectedYear}
           enrichmentProgress={enrichmentProgress}
           onCancelEnrichment={cancelEnrichment}
         />
@@ -267,6 +352,11 @@ export default function App() {
       {view === 'report' && report && (
         <ReportView
           report={report}
+          selectedYear={selectedYear}
+          libraryBooks={libraryBooks}
+          addedYearBooks={addedYearBooks}
+          onAddMissingBook={handleAddMissingBook}
+          onRemoveAddedBook={handleRemoveAddedBook}
           onReplayStory={() => setView('story')}
           onOpenShare={() => setShareOpen(true)}
           onReset={handleReset}

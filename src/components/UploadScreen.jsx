@@ -110,6 +110,8 @@ export function UploadScreen({
   onClearError,
   useOpenLibrary = false,
   onToggleOpenLibrary,
+  selectedYear = 'all',
+  onSelectYear,
   enrichmentProgress = null,
   onCancelEnrichment,
 }) {
@@ -166,6 +168,44 @@ export function UploadScreen({
           <p className="mt-4 text-base sm:text-lg font-medium text-[var(--rw-ink)] max-w-md leading-relaxed">
             Every book you finished, reread, and abandoned — turned into playful, shareable cards in one place.
           </p>
+
+          {/* Time period selector (All Time or specific year) */}
+          <div className="mt-6 max-w-lg">
+            <p className="font-display font-bold text-xs uppercase tracking-wider text-[var(--rw-ink-muted)] mb-2">
+              Choose timeframe
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {['all', '2026', '2025', '2024', '2023'].map((yr) => {
+                const active = selectedYear === yr
+                return (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => onSelectYear?.(yr)}
+                    className={`px-3.5 py-1.5 rounded-full font-display font-bold text-xs cursor-pointer transition-all ${
+                      active ? 'text-white shadow-sm scale-[1.03]' : 'bg-white text-[var(--rw-ink)] border border-[var(--rw-ink)]/10 hover:border-[var(--rw-primary)]/40'
+                    }`}
+                    style={active ? { backgroundColor: 'var(--rw-primary)' } : undefined}
+                  >
+                    {yr === 'all' ? 'All time' : yr}
+                  </button>
+                )
+              })}
+              <select
+                aria-label="Select earlier year"
+                value={['all', '2026', '2025', '2024', '2023'].includes(selectedYear) ? '' : selectedYear}
+                onChange={(e) => onSelectYear?.(e.target.value || 'all')}
+                className="px-3 py-1.5 rounded-full font-display font-bold text-xs bg-white text-[var(--rw-ink)] border border-[var(--rw-ink)]/10 cursor-pointer"
+              >
+                <option value="">Earlier…</option>
+                {Array.from({ length: 13 }, (_, i) => String(2022 - i)).map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           {/* Upload Sticker Card */}
           <div

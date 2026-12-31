@@ -93,11 +93,23 @@ function computeGrade(scoreMeta) {
   return 'B−'
 }
 
-export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
+export function ReportView({
+  report,
+  selectedYear = 'all',
+  libraryBooks = [],
+  addedYearBooks = [],
+  onAddMissingBook,
+  onRemoveAddedBook,
+  onReplayStory,
+  onOpenShare,
+  onReset,
+}) {
   const [expandedAxis, setExpandedAxis] = useState(null)
   const [selectedDecade, setSelectedDecade] = useState(null)
   const [expandedGenre, setExpandedGenre] = useState(null)
   const [expandedAuthor, setExpandedAuthor] = useState(null)
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const { summary, score_meta, primary_persona, top_personas, warnings, insights } = report
   const mascotSrc = getPersonaMascot(primary_persona.id)
   const grade = computeGrade(score_meta)
@@ -174,13 +186,176 @@ export function ReportView({ report, onReplayStory, onOpenShare, onReset }) {
         )}
 
         {warnings?.length > 0 && (
-          <div className="rounded-2xl bg-[var(--rw-sun)]/50 border-2 border-[var(--rw-sun)] px-4 py-3 space-y-1">
-            {warnings.map((w, i) => (
-              <p key={i} className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-[var(--rw-ink)]">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--rw-accent)' }} />
-                <span>{w}</span>
-              </p>
-            ))}
+          <div className="rounded-2xl bg-[var(--rw-sun)]/50 border-2 border-[var(--rw-sun)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              {warnings.map((w, i) => (
+                <p key={i} className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-[var(--rw-ink)]">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--rw-accent)' }} />
+                  <span>{w}</span>
+                </p>
+              ))}
+            </div>
+            {selectedYear !== 'all' && libraryBooks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="px-3.5 py-1.5 rounded-full font-display font-bold text-xs text-white shadow-sm cursor-pointer shrink-0"
+                style={{ backgroundColor: 'var(--rw-primary)' }}
+              >
+                + Add missing reread
+              </button>
+            )}
+          </div>
+        )}
+
+        {showAddModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => setShowAddModal(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-3xl bg-[#fffaf2] border-4 border-white p-5 shadow-2xl space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-xl text-[var(--rw-primary)]">
+                  Add a missing {selectedYear} read
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="text-xs font-bold text-[var(--rw-ink-muted)] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search your library by title or author…"
+                className="w-full rounded-xl border border-[var(--rw-ink)]/15 bg-white px-3.5 py-2 text-sm text-[var(--rw-ink)] outline-none focus:border-[var(--rw-primary)]"
+              />
+              <div className="max-h-72 overflow-y-auto space-y-4 pr-1">
+                {/* 1. Books already added to this year */}
+                {addedYearBooks.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="font-display font-bold text-[11px] uppercase tracking-wider text-[var(--rw-primary)]">
+                      Added to {selectedYear} ({addedYearBooks.length})
+                    </p>
+                    {addedYearBooks.map((b) => (
+                      <div
+                        key={b._key}
+                        className="rounded-xl bg-white border-2 border-[var(--rw-primary)]/25 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display font-bold text-sm text-[var(--rw-ink)] truncate">
+                            {b.title}
+                            {b.readCount > 1 && (
+                              <span
+                                className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+                                style={{ backgroundColor: 'var(--rw-primary)' }}
+                              >
+                                +{b.readCount}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-[var(--rw-ink-muted)] truncate">
+                            {b.author} · {b.readCount}× this year
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onAddMissingBook?.(b)}
+                            className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[var(--rw-sun)] text-[var(--rw-ink)] cursor-pointer"
+                            title="Read again this year"
+                          >
+                            +1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveAddedBook?.(b._key)}
+                            className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[var(--rw-ink)]/10 text-[var(--rw-ink)] hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 2. Missing rereads (Read Count > 1) NOT yet added in this year */}
+                <div className="space-y-2">
+                  <p className="font-display font-bold text-[11px] uppercase tracking-wider text-[var(--rw-ink-muted)]">
+                    Missing rereads (Read Count &gt; 1)
+                  </p>
+                  {(() => {
+                    const targetYear = Number(selectedYear)
+                    const csvYearKeys = new Set(
+                      libraryBooks
+                        .filter(
+                          (b) =>
+                            b.exclusiveShelf === 'read' &&
+                            b.dateRead &&
+                            b.dateRead.getUTCFullYear() === targetYear,
+                        )
+                        .map((b) => b.goodreadsId || `${b.title}::${b.author}`),
+                    )
+                    const addedKeys = new Set(addedYearBooks.map((b) => b._key))
+
+                    const rereadCandidates = libraryBooks
+                      .filter((b) => (b.readCount || 0) > 1)
+                      .filter((b) => {
+                        const k = b.goodreadsId || `${b.title}::${b.author}`
+                        return !csvYearKeys.has(k) && !addedKeys.has(k)
+                      })
+                      .filter((b) => {
+                        const q = searchQuery.trim().toLowerCase()
+                        if (!q) return true
+                        return (
+                          b.title.toLowerCase().includes(q) ||
+                          b.author.toLowerCase().includes(q)
+                        )
+                      })
+                      .slice(0, 25)
+
+                    if (rereadCandidates.length === 0) {
+                      return (
+                        <p className="text-xs font-medium text-[var(--rw-ink-muted)] text-center py-4">
+                          No other missing rereads match your search.
+                        </p>
+                      )
+                    }
+
+                    return rereadCandidates.map((b, i) => (
+                      <button
+                        key={`${b.goodreadsId || b.title}-${i}`}
+                        type="button"
+                        onClick={() => onAddMissingBook?.(b)}
+                        className="w-full text-left rounded-xl bg-white border border-[var(--rw-ink)]/10 px-3.5 py-2.5 hover:border-[var(--rw-primary)] cursor-pointer flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display font-bold text-sm text-[var(--rw-ink)] truncate">
+                            {b.title}
+                          </p>
+                          <p className="text-[11px] text-[var(--rw-ink-muted)] truncate">
+                            {b.author} · All-time {b.readCount}×
+                          </p>
+                        </div>
+                        <span
+                          className="text-[11px] font-bold shrink-0 px-2.5 py-1 rounded-full text-white"
+                          style={{ backgroundColor: 'var(--rw-accent)' }}
+                        >
+                          + Add
+                        </span>
+                      </button>
+                    ))
+                  })()}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

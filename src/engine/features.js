@@ -125,10 +125,7 @@ export function extractFeatures(allBooks) {
   const zeitgeistHits = zeitgeistTitleHits + zeitgeistAuthorOnlyHits
   const pctZeitgeist = nRead > 0 ? (zeitgeistEffectiveHits / nRead) * 100 : 0
 
-  // --- Genre / Shelf Entropy (prefers Open Library canonical genres when present, falls back to filtered shelves) ---
-  const hasAnyOpenLibrary = read.some(
-    (b) => Array.isArray(b.canonicalGenres) && b.canonicalGenres.length > 0,
-  )
+  // --- Genre / Shelf Entropy (prefers Open Library canonical genres, falls back only to our 14 canonical genres) ---
   const shelfCounts = new Map()
   let filteredOutShelfTags = 0
   let nOpenLibraryGenres = 0
@@ -154,15 +151,10 @@ export function extractFeatures(allBooks) {
       cleanedShelves.push(key)
     }
 
-    // Canonicalize fallback Goodreads shelves through the same 14-genre mapper
-    // so synonyms like "rom-com" merge cleanly into "romance" instead of splitting.
-    const canonicalFromShelves = hasAnyOpenLibrary
-      ? mapSubjectsToGenres(cleanedShelves, 2)
-      : []
-    const labelsToCount =
-      canonicalFromShelves.length > 0 ? canonicalFromShelves : cleanedShelves
-
-    for (const label of labelsToCount) {
+    // Only count our 14 canonical genres — never leak raw Goodreads shelf names
+    // like "Books That Leave You Wondering" or "Comfy Reads".
+    const canonicalFromShelves = mapSubjectsToGenres(cleanedShelves, 2)
+    for (const label of canonicalFromShelves) {
       shelfCounts.set(label, (shelfCounts.get(label) ?? 0) + 1)
     }
   }

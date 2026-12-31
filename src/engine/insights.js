@@ -6,7 +6,7 @@
  */
 
 import { matchPopularBook } from './popularBooks.js'
-import { CLASSICS_SHELF_HINTS } from './referenceData.js'
+import { CLASSICS_SHELF_HINTS, mapSubjectsToGenres } from './referenceData.js'
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -369,7 +369,7 @@ function computeBookLists(read) {
     const tags =
       Array.isArray(b.canonicalGenres) && b.canonicalGenres.length > 0
         ? b.canonicalGenres
-        : b.shelves.map((s) => s.trim().toLowerCase()).filter(Boolean)
+        : mapSubjectsToGenres(b.shelves, 2)
 
     for (const tag of new Set(tags)) {
       if (!byGenre[tag]) byGenre[tag] = []
