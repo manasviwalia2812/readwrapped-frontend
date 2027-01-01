@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Award, Calendar, Flame, Library, Scale, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toPng } from 'html-to-image'
+import { Award, Calendar, Download, Flame, Library, Scale, Sparkles } from 'lucide-react'
 import { formatYear } from '../engine/scoring.js'
+import { BrandLogo } from './BrandLogo.jsx'
 
 function CoverThumb({ src, title, author, accent }) {
   const [fallbackUrl, setFallbackUrl] = useState(null)
@@ -50,6 +52,7 @@ function CoverThumb({ src, title, author, accent }) {
     <img
       src={activeSrc}
       alt={title}
+      crossOrigin="anonymous"
       loading="lazy"
       onError={() => {
         if (!isbnFailed) setIsbnFailed(true)
@@ -84,14 +87,71 @@ function HofCard({ label, book, stat, accent }) {
 }
 
 export function InsightsSections({ insights }) {
+  const hofRef = useRef(null)
+  const [exportingHof, setExportingHof] = useState(false)
+
   if (!insights) return null
   const { hallOfFame, authorStats, hotTakes, funMath, habits, seriesStats } = insights
 
+  const handleExportHof = async () => {
+    if (!hofRef.current || exportingHof) return
+    setExportingHof(true)
+    try {
+      await document.fonts?.ready
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const dataUrl = await toPng(hofRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: '#fffaf2',
+      })
+      const fileName = 'reading-wrapped-hall-of-fame.png'
+      if (navigator.canShare) {
+        try {
+          const blob = await (await fetch(dataUrl)).blob()
+          const file = new File([blob], fileName, { type: 'image/png' })
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: 'Reading Wrapped — Hall of Fame', files: [file] })
+            return
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return
+        }
+      }
+      const link = document.createElement('a')
+      link.download = fileName
+      link.href = dataUrl
+      link.click()
+    } catch {
+      // ignore if cross-origin cover blocks canvas export
+    } finally {
+      setExportingHof(false)
+    }
+  }
+
   return (
     <div className="space-y-8">
-      {/* Hall of Fame */}
-      <section className="rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg">
-        <div className="flex items-center gap-2 mb-6">
+      {/* Hall of Fame (shareable PNG with Reading Wrapped logo) */}
+      <section
+        ref={hofRef}
+        className="relative rounded-[32px] bg-[#fffaf2] border-4 border-white p-6 sm:p-10 shadow-lg"
+      >
+        {exportingHof ? (
+          <div className="absolute top-4 right-4 z-40">
+            <BrandLogo compact transparent />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleExportHof}
+            aria-label="Save Hall of Fame as PNG"
+            title="Share / save Hall of Fame as PNG"
+            className="absolute top-4 right-4 z-30 w-8 h-8 rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:scale-105 transition-transform"
+            style={{ backgroundColor: 'rgba(26,17,48,0.08)', color: 'var(--rw-ink)' }}
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+        )}
+        <div className="flex items-center gap-2 mb-6 pr-10">
           <Award className="w-5 h-5" style={{ color: 'var(--rw-accent)' }} />
           <h2 className="font-display font-bold text-3xl sm:text-4xl text-[var(--rw-primary)]">Hall of Fame</h2>
         </div>

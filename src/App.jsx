@@ -119,7 +119,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
   const [useOpenLibrary, setUseOpenLibrary] = useState(true)
-  const [selectedYear, setSelectedYear] = useState('all')
+  const [selectedYear, setSelectedYear] = useState('2026')
   const [enrichmentProgress, setEnrichmentProgress] = useState(null)
   const [libraryBooks, setLibraryBooks] = useState([])
   const [addedYearBooks, setAddedYearBooks] = useState([])

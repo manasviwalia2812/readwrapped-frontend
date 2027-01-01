@@ -461,15 +461,15 @@ export function ReportView({
             The numbers, all in one place
           </p>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             {summaryTiles.map((tile) => (
               <div
                 key={tile.label}
-                className={`sticker-card p-5 sm:p-6 ${tile.rot} hover:rotate-0 hover:-translate-y-1`}
+                className={`sticker-card p-4 sm:p-6 overflow-hidden ${tile.rot} hover:rotate-0 hover:-translate-y-1`}
                 style={{ backgroundColor: tile.bg, color: tile.color }}
               >
-                <p className="text-xs sm:text-sm font-bold opacity-90">{tile.label}</p>
-                <p className="font-display font-bold text-4xl sm:text-5xl mt-3 leading-none tabular-nums">
+                <p className="text-[11px] sm:text-sm font-bold opacity-90">{tile.label}</p>
+                <p className="font-display font-bold text-2xl sm:text-4xl lg:text-5xl mt-2.5 leading-none tabular-nums break-words">
                   {tile.value}
                 </p>
               </div>

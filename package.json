@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@emailjs/browser": "^5.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "html-to-image": "^2.3.94",
     "lucide-react": "^1.97.0",

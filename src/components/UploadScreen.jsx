@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, ChevronDown, FileSpreadsheet, Lock, Upload } from 'lucide-react'
+import { AlertCircle, ChevronDown, FileSpreadsheet, Lock, Mail, Upload } from 'lucide-react'
 import booksImg from '../design/assets/books.png'
 import educationSvg from '../design/assets/Education.svg'
 import { Diamond, Swoosh } from './Doodles.jsx'
 import { BrandLogo } from './BrandLogo.jsx'
+import { ContactModal } from './ContactModal.jsx'
+import { HowItWorksSection } from './HowItWorksSection.jsx'
 
 const LOADING_QUOTES = [
   'Traversing words…',
@@ -118,6 +120,7 @@ export function UploadScreen({
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
+  const [showContact, setShowContact] = useState(false)
   const year = new Date().getFullYear()
 
   const handleFile = (file) => {
@@ -148,11 +151,22 @@ export function UploadScreen({
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--rw-ink)]/10 text-[11px] font-semibold text-[var(--rw-ink-muted)] whitespace-nowrap shadow-sm">
-          <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span>
-            100% private<span className="hidden sm:inline"> · stays in browser</span>
-          </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowContact(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[var(--rw-ink)]/10 text-[11px] font-display font-bold text-[var(--rw-primary)] hover:border-[var(--rw-primary)]/40 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
+          >
+            <Mail className="w-3 h-3 shrink-0" />
+            <span>Contact</span>
+          </button>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[var(--rw-ink)]/10 text-[11px] font-semibold text-[var(--rw-ink-muted)] whitespace-nowrap shadow-sm">
+            <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+            <span>
+              100% private<span className="hidden sm:inline"> · stays in browser</span>
+            </span>
+          </div>
         </div>
       </header>
 
@@ -368,10 +382,31 @@ export function UploadScreen({
         </div>
       </main>
 
-      <footer className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold text-[var(--rw-ink-muted)] pt-4 border-t border-[var(--rw-ink)]/10">
+      {/* Scrollable "How it works" section */}
+      <HowItWorksSection />
+
+      <footer className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold text-[var(--rw-ink-muted)] pt-5 mt-8 border-t border-[var(--rw-ink)]/10">
         <span>Deterministic math · 8 axes · 13 personas</span>
-        <span>Zero servers · Zero tracking</span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowContact(true)}
+            className="underline hover:text-[var(--rw-primary)] cursor-pointer"
+          >
+            Credits &amp; Contact
+          </button>
+          <a
+            href="https://manasviwalia.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[var(--rw-primary)]"
+          >
+            manasviwalia.com
+          </a>
+        </div>
       </footer>
+
+      {showContact && <ContactModal onClose={() => setShowContact(false)} />}
     </div>
   )
 }
